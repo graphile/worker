@@ -133,30 +133,30 @@ task identifier, qualifies the Worker function, and returns a plain job ID.
 ### Writing wrappers that survive upgrades
 
 Use a quoted function body (`AS $$ ... $$`) when wrapping `add_job` or
-`add_jobs`, as in the example above. **In PL/pgSQL, use `RETURN` and
-`RETURN NEW` as usual.**
+`add_jobs`, as in the example above.
 
 For `LANGUAGE sql` wrappers, avoid the two forms below. In each, the body starts
 with `RETURN` or `BEGIN ATOMIC` outside any quotes. PostgreSQL records a
-dependency on the Worker function that can block an upgrade.
+dependency on the Worker function that can block an upgrade. (For clarity: in
+PL/pgSQL, you can use `RETURN` and `RETURN NEW` as usual.)
 
 ```sql
--- Avoid: RETURN introduces the entire function body.
-CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
+CREATE FUNCTION app.DO_NOT_USE_request_catalog_refresh() RETURNS bigint
 LANGUAGE sql
+-- Avoid: will break on upgrade
 RETURN (graphile_worker.add_job('refresh_catalog')).id;
 
--- Avoid: BEGIN ATOMIC introduces the entire function body.
-CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
+CREATE FUNCTION app.DO_NOT_USE_request_catalog_refresh() RETURNS bigint
 LANGUAGE sql
+-- Avoid: will break on upgrade
 BEGIN ATOMIC
   SELECT (graphile_worker.add_job('refresh_catalog')).id;
 END;
 ```
 
-If your wrapper uses either form, switch to a quoted body with
-`CREATE OR REPLACE FUNCTION` before upgrading. Keep its signature, security
-mode, and function settings.
+If your wrapper uses either form, switch to a quoted body (`AS $$...$$` - see
+above) with `CREATE OR REPLACE FUNCTION` before upgrading. Keep its signature,
+security mode, and function settings.
 
 ### Example: simple trigger
 
