@@ -64,7 +64,11 @@ schema in which you can store additional details.
 
 ## Using a PostgreSQL user with restricted rights
 
-Run Worker and its migrations with the Worker installation role. For application
-roles with limited permissions, create a `SECURITY DEFINER` wrapper in your own
-schema and grant access to that wrapper. See the
+Graphile Worker expects to run as the database owner (not superuser) role,
+including when running its migrations. Running Graphile Worker as another role
+is possible but unsupported, and means that you must take extra care when
+upgrading between versions, even patch releases.
+
+For application roles with limited permissions, create a `SECURITY DEFINER`
+wrapper in your own schema and grant access to that wrapper. See the
 [SQL example and upgrade guidance](/docs/sql-add-job#giving-application-roles-access).
