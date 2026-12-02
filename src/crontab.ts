@@ -171,7 +171,7 @@ const parseCrontabOptions = (
       backfillPeriod,
       maxAttempts,
       queueName,
-      ...(notify === undefined ? {} : { notify }),
+      notify,
       priority,
       jobKey,
       jobKeyMode,

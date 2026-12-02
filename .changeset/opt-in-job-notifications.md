@@ -13,8 +13,8 @@ the database/WAL, the trade-off being adding an average `pollInterval / 2`
 and `notify: true` is not specified.
 
 To restore the previous default, use the PostgreSQL setting
-`graphile_worker.use_notify = on` on the relevant connection (note: specifying
-`notify: false` will override the PostgreSQL setting).
+`graphile_worker.use_notify = on` on the relevant connection. Omitting `notify`
+or passing `null` uses that setting. An explicit `false` overrides it.
 
 SQL `add_job` gains a new optional argument, `notify`, positioned at the end to
 maintain compatibility as much as possible. Use named arguments to specify it,

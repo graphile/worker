@@ -129,7 +129,7 @@ export interface AddJobsOptions {
   jobKeyPreserveRunAt?: boolean;
 
   /** Wake idle workers once for the batch. Defaults to graphile_worker.use_notify. */
-  notify?: boolean;
+  notify?: boolean | null;
 }
 
 /**
@@ -355,7 +355,7 @@ export interface CronItemOptions {
   queueName?: string;
 
   /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
-  notify?: boolean;
+  notify?: boolean | null;
 
   /** Optionally set the job priority */
   priority?: number;
@@ -649,7 +649,7 @@ export interface TaskSpec {
   jobKeyMode?: "replace" | "preserve_run_at" | "unsafe_dedupe";
 
   /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
-  notify?: boolean;
+  notify?: boolean | null;
 
   /**
    * Flags for the job, can be used to dynamically filter which jobs can and
@@ -877,7 +877,7 @@ export interface CronJob {
   runAt: string;
   jobKey?: string;
   jobKeyMode: CronItemOptions["jobKeyMode"];
-  notify?: boolean;
+  notify?: boolean | null;
   maxAttempts?: number;
   priority?: number;
 }

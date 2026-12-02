@@ -62,7 +62,13 @@ test("job notifications use the producer's setting unless explicitly overridden"
     await addJobs([], { notify: true });
     expectCounts([]);
     await client.query(`select ${schema}.add_job('example', notify => null)`);
-    expectCounts([]);
+    expectCounts([1]);
+    await addJob(
+      "example",
+      {},
+      { jobKey: "dedupe-default", jobKeyMode: "unsafe_dedupe", notify: null },
+    );
+    expectCounts([1]);
 
     await addJob("example", {}, { jobKey: "removed", notify: false });
     expectCounts([]);

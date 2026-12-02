@@ -41,7 +41,8 @@ export function makeAddJob(
           job_key => $6::text,
           priority => $7::int,
           flags => $8::text[],
-          job_key_mode => $9::text${spec.notify === undefined ? "" : ", notify => $10::boolean"}
+          job_key_mode => $9::text,
+          notify => $10::boolean
         );
         `,
         [
@@ -61,7 +62,7 @@ export function makeAddJob(
           spec.priority || null,
           spec.flags || null,
           spec.jobKeyMode || null,
-          ...(spec.notify === undefined ? [] : [spec.notify]),
+          spec.notify ?? null,
         ],
       );
       const job: Job = rows[0];
@@ -107,13 +108,10 @@ from ${escapedWorkerSchema}.add_jobs(
   array(
     select json_populate_recordset(null::${escapedWorkerSchema}.job_spec, $1::json)
   ),
-  $2::boolean${notify === undefined ? "" : ", $3::boolean"}
+  $2::boolean,
+  $3::boolean
 );`,
-        [
-          JSON.stringify(dbSpecs),
-          jobKeyPreserveRunAt,
-          ...(notify === undefined ? [] : [notify]),
-        ],
+        [JSON.stringify(dbSpecs), jobKeyPreserveRunAt, notify ?? null],
       );
       const jobs: Job[] = [];
       for (let i = 0, l = jobSpecs.length; i < l; i++) {

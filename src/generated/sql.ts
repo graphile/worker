@@ -2569,7 +2569,7 @@ create or replace function :GRAPHILE_WORKER_SCHEMA.add_job(
   priority integer DEFAULT NULL::integer,
   flags text[] DEFAULT NULL::text[],
   job_key_mode text DEFAULT 'replace'::text,
-  notify boolean DEFAULT nullif(current_setting('graphile_worker.use_notify', true), '')::boolean
+  notify boolean DEFAULT NULL
 ) returns :GRAPHILE_WORKER_SCHEMA._private_jobs as $$
 declare
   v_job :GRAPHILE_WORKER_SCHEMA._private_jobs;
@@ -2653,7 +2653,9 @@ begin
         updated_at = now()
       returning *
       into v_job;
-    if notify is true and v_job.revision = 0 then
+    if v_job.revision = 0
+      and coalesce(notify, nullif(current_setting('graphile_worker.use_notify', true), '')::boolean, false)
+    then
       perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":1}');
     end if;
     return v_job;
@@ -2667,7 +2669,7 @@ drop function :GRAPHILE_WORKER_SCHEMA.add_jobs restrict;
 create or replace function :GRAPHILE_WORKER_SCHEMA.add_jobs(
   specs :GRAPHILE_WORKER_SCHEMA.job_spec[],
   job_key_preserve_run_at boolean DEFAULT false,
-  notify boolean DEFAULT nullif(current_setting('graphile_worker.use_notify', true), '')::boolean
+  notify boolean DEFAULT NULL
 ) returns setof :GRAPHILE_WORKER_SCHEMA._private_jobs
 as $$
 begin
@@ -2707,7 +2709,9 @@ begin
   and jobs.key = spec.job_key
   and is_available is not true;
 
-  if notify is true and cardinality(specs) > 0 then
+  if cardinality(specs) > 0
+    and coalesce(notify, nullif(current_setting('graphile_worker.use_notify', true), '')::boolean, false)
+  then
     -- Count submitted specs, including jobs updated on conflict.
     perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || cardinality(specs)::text || '}');
   end if;

@@ -53,11 +53,10 @@ the `add_job` SQL function.
     not it is locked or has failed permanently) with matching key is found; does
     not update the existing job.
 - `notify` &mdash; pass `true` to wake idle workers on commit, e.g.
-  `SELECT graphile_worker.add_job('send_email', notify => true);`. This final
-  argument defaults to
-  `nullif(current_setting('graphile_worker.use_notify', true), '')::boolean`. An
-  unset setting, explicit `false`, or explicit SQL `NULL` skips the
-  notification.
+  `SELECT graphile_worker.add_job('send_email', notify => true);`. Omit this
+  argument or pass `NULL` to use the connection's `graphile_worker.use_notify`
+  setting. Notifications are off when the setting is unset. Pass `false` to
+  disable notifications for this call.
 
 To enable notifications by default for a producer connection, run
 `SET graphile_worker.use_notify = on` on that connection. Individual calls can
@@ -233,8 +232,8 @@ function. It accepts the following options:
 - `job_key_preserve_run_at` - an optional boolean detailing if the `run_at`
   should be preserved when the same `job_key` is seen again
 - `notify` - pass `notify => true` to send one notification with the full number
-  of submitted specs for a nonempty batch. Omit it to use the connection's
-  `graphile_worker.use_notify` setting.
+  of submitted specs for a nonempty batch. Omit it or pass `NULL` to use the
+  connection's `graphile_worker.use_notify` setting.
 
 To wake idle workers for a batch, pass only the specs and `notify => true`:
 

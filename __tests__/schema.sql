@@ -31,7 +31,7 @@ CREATE TABLE graphile_worker._private_jobs (
     CONSTRAINT jobs_key_check CHECK (((length(key) > 0) AND (length(key) <= 512))),
     CONSTRAINT jobs_max_attempts_check CHECK ((max_attempts >= 1))
 );
-CREATE FUNCTION graphile_worker.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text, notify boolean DEFAULT (NULLIF(current_setting('graphile_worker.use_notify'::text, true), ''::text))::boolean) RETURNS graphile_worker._private_jobs
+CREATE FUNCTION graphile_worker.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text, notify boolean DEFAULT NULL::boolean) RETURNS graphile_worker._private_jobs
     LANGUAGE plpgsql
     AS $$
 declare
@@ -116,7 +116,9 @@ begin
         updated_at = now()
       returning *
       into v_job;
-    if notify is true and v_job.revision = 0 then
+    if v_job.revision = 0
+      and coalesce(notify, nullif(current_setting('graphile_worker.use_notify', true), '')::boolean, false)
+    then
       perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":1}');
     end if;
     return v_job;
@@ -125,7 +127,7 @@ begin
   end if;
 end;
 $$;
-CREATE FUNCTION graphile_worker.add_jobs(specs graphile_worker.job_spec[], job_key_preserve_run_at boolean DEFAULT false, notify boolean DEFAULT (NULLIF(current_setting('graphile_worker.use_notify'::text, true), ''::text))::boolean) RETURNS SETOF graphile_worker._private_jobs
+CREATE FUNCTION graphile_worker.add_jobs(specs graphile_worker.job_spec[], job_key_preserve_run_at boolean DEFAULT false, notify boolean DEFAULT NULL::boolean) RETURNS SETOF graphile_worker._private_jobs
     LANGUAGE plpgsql
     AS $$
 begin
@@ -164,7 +166,9 @@ begin
   where spec.job_key is not null
   and jobs.key = spec.job_key
   and is_available is not true;
-  if notify is true and cardinality(specs) > 0 then
+  if cardinality(specs) > 0
+    and coalesce(notify, nullif(current_setting('graphile_worker.use_notify', true), '')::boolean, false)
+  then
     -- Count submitted specs, including jobs updated on conflict.
     perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || cardinality(specs)::text || '}');
   end if;

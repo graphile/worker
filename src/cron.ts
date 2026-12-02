@@ -173,7 +173,7 @@ async function scheduleCronJobs(
           specs.priority,
           null, -- flags
           specs.job_key_mode,
-          coalesce(specs.notify, nullif(current_setting('graphile_worker.use_notify', true), '')::boolean)
+          specs.notify
         )
       from specs
       inner join locks on (locks.identifier = specs.identifier)

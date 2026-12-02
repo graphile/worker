@@ -26,7 +26,7 @@ argument accepts these properties:
 - `jobKeyPreserveRunAt`: set to `true` to preserve `run_at` when a job with the
   same key is replaced. Defaults to `false`.
 - `notify`: set to `true` to send one notification with the number of submitted
-  jobs in a nonempty batch. Omit to use the connection's
+  jobs in a nonempty batch. Omit it or pass `null` to use the connection's
   `graphile_worker.use_notify` setting.
 
 Existing calls such as `addJobs(jobSpecs, true)` are equivalent to
@@ -59,7 +59,7 @@ export type AddJobsFunction = (
 
 export interface AddJobsOptions {
   jobKeyPreserveRunAt?: boolean;
-  notify?: boolean;
+  notify?: boolean | null;
 }
 
 export interface AddJobsJobSpec {
