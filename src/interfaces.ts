@@ -119,6 +119,9 @@ export interface AddJobsJobSpec<
 
   /** Must NOT set jobKeyMode for addJobs; use addJob if you need that. */
   jobKeyMode?: never;
+
+  /** Pass notify as the third argument to addJobs to apply it to the whole batch. */
+  notify?: never;
 }
 
 /**
