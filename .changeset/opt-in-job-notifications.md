@@ -20,9 +20,11 @@ SQL `add_job` gains a new optional argument, `notify`, positioned at the end to
 maintain compatibility as much as possible. Use named arguments to specify it,
 for example, `add_job('send_email', notify => true)`.
 
-SQL `add_jobs` and JavaScript `addJobs` accept an optional third argument,
-`notify`. Crontab entries support `?notify=true`. Removing a job no longer emits
-a notification.
+SQL `add_jobs` accepts an optional third argument, `notify`. In JavaScript, use
+`addJobs(jobSpecs, { notify: true })`. The options object also accepts
+`jobKeyPreserveRunAt`. Existing calls with a boolean second argument keep their
+original meaning. Crontab entries support `?notify=true`. Removing a job no
+longer emits a notification.
 
 If a `LANGUAGE sql` wrapper calls `add_job` or `add_jobs` and its body starts
 with an unquoted `RETURN` or `BEGIN ATOMIC`, switch to `AS $$ ... $$` before

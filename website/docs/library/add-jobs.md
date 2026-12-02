@@ -20,14 +20,17 @@ The `addJobs()` JavaScript method simply defers to the underlying
 
 :::
 
-The `addJobs` arguments are as follows:
+`addJobs(jobSpecs, options?)` queues the supplied job specs. The optional second
+argument accepts these properties:
 
-- `jobSpecs`: descriptions of the jobs you want to queue
-- `jobKeyPreserveRunAt`: optional boolean; if true, `run_at` will not be updated
-  when a job is overwritten due to `jobKey`
-- `notify`: optional boolean. Pass `true` to send one notification with the
-  number of submitted jobs in a nonempty batch. Omit to use the connection's
+- `jobKeyPreserveRunAt`: set to `true` to preserve `run_at` when a job with the
+  same key is replaced. Defaults to `false`.
+- `notify`: set to `true` to send one notification with the number of submitted
+  jobs in a nonempty batch. Omit to use the connection's
   `graphile_worker.use_notify` setting.
+
+Existing calls such as `addJobs(jobSpecs, true)` are equivalent to
+`addJobs(jobSpecs, { jobKeyPreserveRunAt: true })`.
 
 Example:
 
@@ -42,8 +45,7 @@ await addJobs(
     { identifier: "send_email", payload: { to: "thisone@example.com" } },
     { identifier: "send_email", payload: { to: "anotherone@example.com" } },
   ],
-  undefined, // Use the default jobKeyPreserveRunAt.
-  true, // notify
+  { notify: true },
 );
 ```
 
@@ -52,9 +54,13 @@ Definitions:
 ```ts
 export type AddJobsFunction = (
   jobSpecs: AddJobsJobSpec[],
-  jobKeyPreserveRunAt?: boolean,
-  notify?: boolean,
+  options?: boolean | AddJobsOptions,
 ) => Promise<ReadonlyArray<Job>>;
+
+export interface AddJobsOptions {
+  jobKeyPreserveRunAt?: boolean;
+  notify?: boolean;
+}
 
 export interface AddJobsJobSpec {
   /**

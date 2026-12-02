@@ -120,8 +120,16 @@ export interface AddJobsJobSpec<
   /** Must NOT set jobKeyMode for addJobs; use addJob if you need that. */
   jobKeyMode?: never;
 
-  /** Pass notify as the third argument to addJobs to apply it to the whole batch. */
+  /** Pass notify in the options object to addJobs to apply it to the whole batch. */
   notify?: never;
+}
+
+export interface AddJobsOptions {
+  /** Preserve run_at when replacing a job with the same key. Defaults to false. */
+  jobKeyPreserveRunAt?: boolean;
+
+  /** Wake idle workers once for the batch. Defaults to graphile_worker.use_notify. */
+  notify?: boolean;
 }
 
 /**
@@ -132,9 +140,8 @@ export interface AddJobsJobSpec<
  */
 export type AddJobsFunction = <TSpecs extends readonly AddJobsJobSpec[]>(
   jobSpecs: TSpecs,
-  jobKeyPreserveRunAt?: boolean,
-  /** Wake idle workers once for the batch. Defaults to graphile_worker.use_notify. */
-  notify?: boolean,
+  /** A boolean is shorthand for { jobKeyPreserveRunAt }. */
+  options?: boolean | AddJobsOptions,
 ) => Promise<ReadonlyArray<Job>>;
 
 export interface Helpers {

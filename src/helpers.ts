@@ -81,8 +81,12 @@ export function makeAddJobs(
       worker: { useNodeTime },
     },
   } = compiledSharedOptions;
-  return (jobSpecs, jobKeyPreserveRunAt, notify) =>
+  return (jobSpecs, options = {}) =>
     withPgClient(async (pgClient) => {
+      const { jobKeyPreserveRunAt, notify } =
+        typeof options === "boolean"
+          ? { jobKeyPreserveRunAt: options }
+          : options;
       const NOW = useNodeTime ? new Date().toISOString() : undefined;
       const dbSpecs = jobSpecs.map(
         (spec): DbJobSpec => ({

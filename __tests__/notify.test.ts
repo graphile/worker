@@ -34,7 +34,7 @@ test("job notifications use the producer's setting unless explicitly overridden"
     expectCounts([]);
     await addJobs(batch);
     expectCounts([]);
-    await addJobs(batch, false, true);
+    await addJobs(batch, { notify: true });
     expectCounts([2]);
 
     await client.query("BEGIN");
@@ -57,9 +57,9 @@ test("job notifications use the producer's setting unless explicitly overridden"
     expectCounts([]);
     await addJobs(batch);
     expectCounts([2]);
-    await addJobs(batch, false, false);
+    await addJobs(batch, { notify: false });
     expectCounts([]);
-    await addJobs([], false, true);
+    await addJobs([], { notify: true });
     expectCounts([]);
     await client.query(`select ${schema}.add_job('example', notify => null)`);
     expectCounts([]);
