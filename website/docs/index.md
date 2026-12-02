@@ -49,8 +49,8 @@ you find the project useful and want to help it keep improving, please consider
 - Standalone and embedded modes
 - Designed to be used both from JavaScript or directly in the database
 - Easy to test (recommended: `runTaskListOnce` util)
-- Low-latency pickup for jobs enqueued with `notify: true` using PostgreSQL
-  `LISTEN`/`NOTIFY`
+- Low-latency pickup (typically under 3ms) for jobs enqueued with `notify: true`
+  (using `LISTEN`/`NOTIFY`) when queue is not at capacity
 - High performance (uses `SKIP LOCKED` to find jobs to execute, resulting in
   faster fetches)
 - Small tasks (uses explicit task names / payloads resulting in minimal
