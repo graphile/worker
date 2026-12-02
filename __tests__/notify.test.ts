@@ -17,49 +17,63 @@ test("job notifications use the producer's setting unless explicitly overridden"
       { identifier: "example", payload: {} },
     ];
     const counts: number[] = [];
+    const expectCounts = (expected: number[]) => {
+      expect(counts.splice(0)).toEqual(expected);
+    };
     client.on("notification", ({ payload }) =>
       counts.push(JSON.parse(payload!).count),
     );
     await client.query('LISTEN "jobs:insert"');
 
     await addJob("example", {}, { jobKey: "quiet" });
+    expectCounts([]);
     const removed = await client.query(
       `select id from ${schema}.remove_job('quiet')`,
     );
     expect(removed.rows[0].id).toBeTruthy();
+    expectCounts([]);
     await addJobs(batch);
+    expectCounts([]);
     await addJobs(batch, false, true);
-    expect(counts.splice(0)).toEqual([2]);
+    expectCounts([2]);
 
     await client.query("BEGIN");
     await client.query("SET LOCAL graphile_worker.use_notify = on");
     await addJob("example", {});
+    expectCounts([]);
     await client.query("COMMIT");
-    expect(counts.splice(0)).toEqual([1]);
+    expectCounts([1]);
 
     // The expired custom setting can be an empty string on this same connection.
     await addJob("example", {});
+    expectCounts([]);
     await addJobs(batch);
-    expect(counts).toEqual([]);
+    expectCounts([]);
 
     await client.query("SET graphile_worker.use_notify = on");
     await addJob("example", {});
+    expectCounts([1]);
     await addJob("example", {}, { notify: false });
+    expectCounts([]);
     await addJobs(batch);
+    expectCounts([2]);
     await addJobs(batch, false, false);
+    expectCounts([]);
     await addJobs([], false, true);
+    expectCounts([]);
     await client.query(`select ${schema}.add_job('example', notify => null)`);
-    expect(counts.splice(0)).toEqual([1, 2]);
+    expectCounts([]);
 
     await addJob("example", {}, { jobKey: "removed", notify: false });
+    expectCounts([]);
     await client.query(`select ${schema}.remove_job('removed')`);
-    expect(counts).toEqual([]);
+    expectCounts([]);
 
     await client.query("SET graphile_worker.use_notify = off");
     await client.query(
       `select ${schema}.add_job('example', '{}', 'mail', now(), 3, 'email', -1, null, 'replace', true)`,
     );
-    expect(counts.splice(0)).toEqual([1]);
+    expectCounts([1]);
 
     const spec = {
       jobKey: "key",
@@ -67,10 +81,13 @@ test("job notifications use the producer's setting unless explicitly overridden"
       notify: true,
     } as const;
     await addJob("example", {}, spec);
+    expectCounts([1]);
     await addJob("example", {}, spec);
+    expectCounts([]);
     await client.query(`select ${schema}.remove_job('key')`);
+    expectCounts([]);
     await client.query(`select ${schema}.remove_job('key')`);
-    expect(counts).toEqual([1]);
+    expectCounts([]);
   }));
 
 test("legacy positional calls resolve even with untyped literals and NULLs", () =>
