@@ -8,7 +8,7 @@ sidebar_position: 120
 Quick stats in optimial conditions:
 
 - jobs executed per second: ~183,000
-- average latency from add_job to job execution start: 4.16ms (max: 13.84ms)
+- average latency from `add_job` to job execution start with notifications enabled: 4.16ms (max: 13.84ms)
 - jobs queued per second from single add_jobs batch call: ~202,000
 - time to start and immediately shut down the worker: 68ms
 
@@ -39,7 +39,7 @@ organizations the fastest and easiest to set up job queue we can achieve without
 needing to expand your infrastructure beyond Node.js and PostgreSQL. But this
 doesn&apos;t mean it&apos;s a slouch by any means &mdash; it achieves an average
 latency from triggering a job in one process to executing it in another of under
-5ms, and a well-specced database server can queue around 172,000 jobs per second
+5ms with notifications enabled, and a well-specced database server can queue around 172,000 jobs per second
 from a single PostgreSQL client, and can process around 196k jobs per second
 using a pool of 4 Graphile Worker instances, each with concurrency set to 24.
 For many organizations, this is more than they'll ever need.
@@ -140,7 +140,7 @@ To test performance, you can check out the repository and then run
    i9-14900K with efficiency cores disabled and running both the tests and the
    database locally.)
 3. a latency test &mdash; determining how long between issuing an `add_job`
-   command and the task itself being executed.
+   command with `notify => true` and the task itself starting.
 
 ## perfTest results:
 

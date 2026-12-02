@@ -31,3 +31,11 @@ with an unquoted `RETURN` or `BEGIN ATOMIC`, switch to `AS $$ ... $$` before
 upgrading. Ordinary `RETURN` statements inside PL/pgSQL functions are fine. See
 the
 [wrapper examples and upgrade procedure](https://worker.graphile.org/docs/sql-add-job#writing-wrappers-that-survive-upgrades).
+If PostgreSQL reports a dependent object during the upgrade, update that object
+to call a wrapper with a quoted body and retry the migration.
+
+Reminder: Graphile Worker's public schema is meant to be treated as "read only":
+call the functions but do not try to modify them! Custom grants/revocations
+applied to Graphile Worker views/functions/tables may be lost on any patch
+update; set permissions/etc on a wrapper in your own schema to make your
+application durable to updates.
