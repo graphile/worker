@@ -2,16 +2,22 @@
 "graphile-worker": minor
 ---
 
-Breaking change for 0.19: job notifications are now opt-in. Idle workers poll
-every two seconds by default. If you increased `pollInterval` and rely on prompt
-pickup, pass `{ notify: true }` to `addJob`, or `notify => true` to SQL
-`add_job`. To restore the previous default, set
-`graphile_worker.use_notify = on` on the connections that enqueue jobs. Explicit
-`false` overrides that setting. Priority and worker listening behavior are
-unchanged.
+**MAJOR CHANGE**: Graphile Worker **no longer** issues `NOTIFY` by default, use
+`notify: true` (SQL: `notify => true`) when adding jobs to notify the job queue
+pro-actively, rather than waiting for it's next poll (`pollInterval` defaults to
+2 seconds).
 
-SQL `add_jobs` and `remove_job` also accept the trailing `notify` argument.
+Making `NOTIFY` opt-in should improve job queue performance and reducing stress
+on the database/WAL, the trade-off being adding an average `pollInterval/2`
+latency in picking up new jobs when the job queue is idle and `notify: true` is
+not specified.
+
+To restore the previous default, set the PostgreSQL setting
+`graphile_worker.use_notify = on` (but `notify: false` will still disable
+notify).
+
+SQL `add_job` and `add_jobs` now accept the new trailing `notify` argument.
 JavaScript `addJobs(specs, jobKeyPreserveRunAt, notify)` accepts one flag for
-the batch, and crontab entries support `?notify=true`. The migration replaces
-all three SQL function signatures. Reapply any custom function grants or
-revocations, and update database objects that depend on the old signatures.
+the batch, and crontab entries support `?notify=true`. Reapply any custom
+function grants or revocations, and update database objects that depend on the
+old signatures.
