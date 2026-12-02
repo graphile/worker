@@ -31,7 +31,7 @@ CREATE TABLE graphile_worker._private_jobs (
     CONSTRAINT jobs_key_check CHECK (((length(key) > 0) AND (length(key) <= 512))),
     CONSTRAINT jobs_max_attempts_check CHECK ((max_attempts >= 1))
 );
-CREATE FUNCTION graphile_worker.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text, notify boolean DEFAULT (current_setting('graphile_worker.use_notify'::text, true))::boolean) RETURNS graphile_worker._private_jobs
+CREATE FUNCTION graphile_worker.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text, notify boolean DEFAULT (NULLIF(current_setting('graphile_worker.use_notify'::text, true), ''::text))::boolean) RETURNS graphile_worker._private_jobs
     LANGUAGE plpgsql
     AS $$
 declare
@@ -125,7 +125,7 @@ begin
   end if;
 end;
 $$;
-CREATE FUNCTION graphile_worker.add_jobs(specs graphile_worker.job_spec[], job_key_preserve_run_at boolean DEFAULT false, notify boolean DEFAULT (current_setting('graphile_worker.use_notify'::text, true))::boolean) RETURNS SETOF graphile_worker._private_jobs
+CREATE FUNCTION graphile_worker.add_jobs(specs graphile_worker.job_spec[], job_key_preserve_run_at boolean DEFAULT false, notify boolean DEFAULT (NULLIF(current_setting('graphile_worker.use_notify'::text, true), ''::text))::boolean) RETURNS SETOF graphile_worker._private_jobs
     LANGUAGE plpgsql
     AS $$
 begin

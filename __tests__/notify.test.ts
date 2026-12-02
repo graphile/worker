@@ -31,6 +31,17 @@ test("job notifications use the producer's setting unless explicitly overridden"
     await addJobs(batch, false, true);
     expect(counts.splice(0)).toEqual([2]);
 
+    await client.query("BEGIN");
+    await client.query("SET LOCAL graphile_worker.use_notify = on");
+    await addJob("example", {});
+    await client.query("COMMIT");
+    expect(counts.splice(0)).toEqual([1]);
+
+    // The expired custom setting can be an empty string on this same connection.
+    await addJob("example", {});
+    await addJobs(batch);
+    expect(counts).toEqual([]);
+
     await client.query("SET graphile_worker.use_notify = on");
     await addJob("example", {});
     await addJob("example", {}, { notify: false });

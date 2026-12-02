@@ -2569,7 +2569,7 @@ create or replace function :GRAPHILE_WORKER_SCHEMA.add_job(
   priority integer DEFAULT NULL::integer,
   flags text[] DEFAULT NULL::text[],
   job_key_mode text DEFAULT 'replace'::text,
-  notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean
+  notify boolean DEFAULT nullif(current_setting('graphile_worker.use_notify', true), '')::boolean
 ) returns :GRAPHILE_WORKER_SCHEMA._private_jobs as $$
 declare
   v_job :GRAPHILE_WORKER_SCHEMA._private_jobs;
@@ -2667,7 +2667,7 @@ drop function :GRAPHILE_WORKER_SCHEMA.add_jobs(:GRAPHILE_WORKER_SCHEMA.job_spec[
 create or replace function :GRAPHILE_WORKER_SCHEMA.add_jobs(
   specs :GRAPHILE_WORKER_SCHEMA.job_spec[],
   job_key_preserve_run_at boolean DEFAULT false,
-  notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean
+  notify boolean DEFAULT nullif(current_setting('graphile_worker.use_notify', true), '')::boolean
 ) returns setof :GRAPHILE_WORKER_SCHEMA._private_jobs
 as $$
 begin

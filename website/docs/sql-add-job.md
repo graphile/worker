@@ -55,14 +55,14 @@ the `add_job` SQL function.
 - `notify` &mdash; pass `true` to wake idle workers on commit, e.g.
   `SELECT graphile_worker.add_job('send_email', notify => true);`. This final
   argument defaults to
-  `current_setting('graphile_worker.use_notify', true)::boolean`. An unset
-  setting, explicit `false`, or explicit SQL `NULL` skips the notification.
+  `nullif(current_setting('graphile_worker.use_notify', true), '')::boolean`. An
+  unset setting, explicit `false`, or explicit SQL `NULL` skips the
+  notification.
 
 To enable notifications by default for a producer connection, run
 `SET graphile_worker.use_notify = on` on that connection. Individual calls can
-still override the default. Use `off` for an explicit polling default.
-PostgreSQL can leave an empty string after resetting a custom setting, which
-cannot be cast to boolean.
+still override the default. Use `off` for an explicit polling default. Resetting
+the setting to an empty value has the same effect as leaving it unset.
 
 Typically you&apos;ll want to set the `identifier` and `payload`:
 
@@ -103,15 +103,62 @@ SELECT graphile_worker.add_job(
 
 :::
 
-:::note
+### Giving application roles access
 
-`graphile_worker.add_job(...)` requires database owner privileges to execute. To
-allow lower-privileged users to call it, wrap it inside a PostgreSQL function
-marked as `SECURITY DEFINER` so that it will run with the same privileges as the
-more powerful user that defined it. (Be sure that this function performs any
-access checks that are necessary.)
+Do not grant application roles privileges on the `graphile_worker` schema or its
+objects. Create a `SECURITY DEFINER` function in your own schema and grant
+callers permission to execute that function. Its owner must be able to call the
+Worker API. Expose only the operation the caller needs, and perform any required
+authorization checks inside the function.
 
-:::
+For example, suppose only the `catalog_operator` role should be able to queue a
+catalog refresh. In a trusted application schema named `app`, create the wrapper
+and set its permissions in the same transaction:
+
+```sql
+BEGIN;
+CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT (graphile_worker.add_job('refresh_catalog')).id
+$$;
+REVOKE ALL ON FUNCTION app.request_catalog_refresh() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.request_catalog_refresh() TO catalog_operator;
+COMMIT;
+```
+
+The caller also needs `USAGE` on the application schema. The wrapper fixes the
+task identifier, qualifies the Worker function, and returns a plain job ID.
+
+### Writing wrappers that survive upgrades
+
+**Do not call Worker functions from SQL-standard `RETURN expression` or
+`BEGIN ATOMIC` function bodies.** PostgreSQL records a dependency on the
+specific Worker function when it creates either of these wrappers. A migration
+that drops and recreates that function will fail while the dependency exists.
+
+**Avoid both of these definitions:**
+
+```sql
+-- Do not use a SQL-standard RETURN body.
+CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
+LANGUAGE sql RETURN (graphile_worker.add_job('refresh_catalog')).id;
+
+-- Do not use a SQL-standard BEGIN ATOMIC body either.
+CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
+LANGUAGE sql
+BEGIN ATOMIC
+  SELECT (graphile_worker.add_job('refresh_catalog')).id;
+END;
+```
+
+Use a dollar-quoted SQL body (`AS $$ ... $$`) as in the working example above,
+or a dollar-quoted PL/pgSQL body. An ordinary PL/pgSQL `RETURN` or `RETURN NEW`
+inside that body is fine. If an existing wrapper uses either SQL-standard body,
+use `CREATE OR REPLACE FUNCTION` to rewrite it with a quoted body before
+upgrading. Keep its signature, security mode, and function settings. This
+guidance applies to both `add_job` and `add_jobs`.
 
 ### Example: simple trigger
 
