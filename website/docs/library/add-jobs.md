@@ -25,6 +25,9 @@ The `addJobs` arguments are as follows:
 - `jobSpecs`: descriptions of the jobs you want to queue
 - `jobKeyPreserveRunAt`: optional boolean; if true, `run_at` will not be updated
   when a job is overwritten due to `jobKey`
+- `notify`: optional boolean. Pass `true` to wake idle workers once for the
+  batch, e.g. `await addJobs(jobSpecs, false, true)`. Omit to use the
+  connection's `graphile_worker.use_notify` setting.
 
 Example:
 
@@ -43,6 +46,7 @@ Definitions:
 export type AddJobsFunction = (
   jobSpecs: AddJobsJobSpec[],
   jobKeyPreserveRunAt?: boolean,
+  notify?: boolean,
 ) => Promise<ReadonlyArray<Job>>;
 
 export interface AddJobsJobSpec {

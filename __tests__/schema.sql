@@ -31,7 +31,7 @@ CREATE TABLE graphile_worker._private_jobs (
     CONSTRAINT jobs_key_check CHECK (((length(key) > 0) AND (length(key) <= 512))),
     CONSTRAINT jobs_max_attempts_check CHECK ((max_attempts >= 1))
 );
-CREATE FUNCTION graphile_worker.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text) RETURNS graphile_worker._private_jobs
+CREATE FUNCTION graphile_worker.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text, notify boolean DEFAULT (current_setting('graphile_worker.use_notify'::text, true))::boolean) RETURNS graphile_worker._private_jobs
     LANGUAGE plpgsql
     AS $$
 declare
@@ -50,7 +50,8 @@ begin
         priority::smallint,
         flags
       )::"graphile_worker".job_spec],
-      (job_key_mode = 'preserve_run_at')
+      (job_key_mode = 'preserve_run_at'),
+      notify
     )
     limit 1;
     return v_job;
@@ -115,7 +116,7 @@ begin
         updated_at = now()
       returning *
       into v_job;
-    if v_job.revision = 0 then
+    if notify is true and v_job.revision = 0 then
       perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":1}');
     end if;
     return v_job;
@@ -124,7 +125,7 @@ begin
   end if;
 end;
 $$;
-CREATE FUNCTION graphile_worker.add_jobs(specs graphile_worker.job_spec[], job_key_preserve_run_at boolean DEFAULT false) RETURNS SETOF graphile_worker._private_jobs
+CREATE FUNCTION graphile_worker.add_jobs(specs graphile_worker.job_spec[], job_key_preserve_run_at boolean DEFAULT false, notify boolean DEFAULT (current_setting('graphile_worker.use_notify'::text, true))::boolean) RETURNS SETOF graphile_worker._private_jobs
     LANGUAGE plpgsql
     AS $$
 begin
@@ -163,8 +164,10 @@ begin
   where spec.job_key is not null
   and jobs.key = spec.job_key
   and is_available is not true;
-  -- WARNING: this count is not 100% accurate; 'on conflict' clause will cause it to be an overestimate
-  perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || array_length(specs, 1)::text || '}');
+  if notify is true and cardinality(specs) > 0 then
+    -- WARNING: this count is not 100% accurate; 'on conflict' clause will cause it to be an overestimate
+    perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || array_length(specs, 1)::text || '}');
+  end if;
   -- TODO: is there a risk that a conflict could occur depending on the
   -- isolation level?
   return query insert into "graphile_worker"._private_jobs as jobs (
@@ -258,12 +261,15 @@ CREATE FUNCTION graphile_worker.permanently_fail_jobs(job_ids bigint[], error_me
     )
     returning *;
 $$;
-CREATE FUNCTION graphile_worker.remove_job(job_key text) RETURNS graphile_worker._private_jobs
-    LANGUAGE plpgsql STRICT
+CREATE FUNCTION graphile_worker.remove_job(job_key text, notify boolean DEFAULT (current_setting('graphile_worker.use_notify'::text, true))::boolean) RETURNS graphile_worker._private_jobs
+    LANGUAGE plpgsql
     AS $$
 declare
   v_job "graphile_worker"._private_jobs;
 begin
+  if job_key is null then
+    return null;
+  end if;
   -- Delete job if not locked
   delete from "graphile_worker"._private_jobs as jobs
     where key = job_key
@@ -274,7 +280,9 @@ begin
     )
   returning * into v_job;
   if not (v_job is null) then
-    perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":-1}');
+    if notify is true then
+      perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":-1}');
+    end if;
     return v_job;
   end if;
   -- Otherwise prevent job from retrying, and clear the key
@@ -416,4 +424,5 @@ COPY graphile_worker.migrations (id, ts, breaking) FROM stdin;
 18	1970-01-01 00:00:00.000000+00	f
 19	1970-01-01 00:00:00.000000+00	t
 20	1970-01-01 00:00:00.000000+00	f
+21	1970-01-01 00:00:00.000000+00	t
 \.

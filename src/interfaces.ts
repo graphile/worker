@@ -130,6 +130,8 @@ export interface AddJobsJobSpec<
 export type AddJobsFunction = <TSpecs extends readonly AddJobsJobSpec[]>(
   jobSpecs: TSpecs,
   jobKeyPreserveRunAt?: boolean,
+  /** Request one worker notification for the batch. Defaults to graphile_worker.use_notify. */
+  notify?: boolean,
 ) => Promise<ReadonlyArray<Job>>;
 
 export interface Helpers {
@@ -341,6 +343,9 @@ export interface CronItemOptions {
    * Avoid using high cardinality values (e.g., random strings, UUIDs, timestamps)
    * as this degrades performance and requires periodic database cleanup. */
   queueName?: string;
+
+  /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
+  notify?: boolean;
 
   /** Optionally set the job priority */
   priority?: number;
@@ -633,6 +638,9 @@ export interface TaskSpec {
    */
   jobKeyMode?: "replace" | "preserve_run_at" | "unsafe_dedupe";
 
+  /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
+  notify?: boolean;
+
   /**
    * Flags for the job, can be used to dynamically filter which jobs can and
    * cannot run at runtime. (Default: null)
@@ -751,7 +759,7 @@ export interface SharedOptions {
  */
 export interface WorkerSharedOptions extends SharedOptions {
   /**
-   * How long to wait between polling for jobs in milliseconds (for jobs scheduled in the future/retries)
+   * How long to wait between polling for jobs in milliseconds while idle
    */
   pollInterval?: number;
 }
@@ -859,6 +867,7 @@ export interface CronJob {
   runAt: string;
   jobKey?: string;
   jobKeyMode: CronItemOptions["jobKeyMode"];
+  notify?: boolean;
   maxAttempts?: number;
   priority?: number;
 }

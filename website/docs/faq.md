@@ -8,16 +8,16 @@ and maybe it'll end up on this page!
 
 ## Is LISTEN/NOTIFY used by default, and will this pose a problem for pgBouncer?
 
-Yes, it's on by default. Yes, pgbouncer _might_ pose an issue if it's not done
-in "connection" mode. We could probably disable it and do polling only (but we
-don't currently have an option for that), or we could use a separate connection
-string for the polling (but, again, we don't currently have an option for that
-IIRC). The issue would be that the events won't necessarily be received, and too
-many connections will be in the `LISTEN` state (potentially). Or none... Really
-depends on the setup.
+Workers listen by default. As of v0.19, adding a job wakes idle workers on
+commit only if the producer opts in. For latency-sensitive work, pass
+`notify: true` to `addJob` or `notify => true` to the SQL function. Otherwise
+idle workers pick up runnable jobs on their next poll (every two seconds by
+default). If you increased `pollInterval` in an earlier release, review that
+interval or enable notifications on your producer connections with
+`graphile_worker.use_notify = on`.
 
-If you'd like to sponsor improvements in Graphile Worker to accommodate
-pgBouncer better, please get in touch!
+Workers need a direct or session-pooled connection to receive notifications
+reliably. Producers can enqueue through a transaction pool.
 
 ## If we have jobs that are scheduled in the future/failed will workers continuously poll to run those jobs, or will the LISTEN/NOTIFY mechanism be used for that?
 

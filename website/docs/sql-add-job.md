@@ -52,6 +52,19 @@ this underlying `add_job` SQL function.
   - `unsafe_dedupe` &mdash; only inserts the job if no existing job (whether or
     not it is locked or has failed permanently) with matching key is found; does
     not update the existing job.
+- `notify` &mdash; pass `true` to wake idle workers when the enqueue transaction
+  commits. For example,
+  `SELECT graphile_worker.add_job('send_email', notify => true);` requests
+  prompt pickup without changing the job's priority. When omitted, this argument
+  defaults to `current_setting('graphile_worker.use_notify', true)::boolean`. An
+  unset setting, explicit `false`, or explicit SQL `NULL` skips the
+  notification.
+
+To enable notifications by default for a producer connection, run
+`SET graphile_worker.use_notify = on` on that connection. Individual calls can
+still override the default. Use `off` for an explicit polling default.
+PostgreSQL can leave an empty string after resetting a custom setting, which
+cannot be cast to boolean.
 
 Typically you&apos;ll want to set the `identifier` and `payload`:
 
@@ -175,6 +188,8 @@ function. It accepts the following options:
 - `specs` - an array of `graphile_worker.job_spec` objects
 - `job_key_preserve_run_at` - an optional boolean detailing if the `run_at`
   should be preserved when the same `job_key` is seen again
+- `notify` - an optional boolean with the same default as `add_job`. Pass `true`
+  to send one notification for the whole nonempty batch.
 
 The `job_spec` object has the following properties, all of which correspond with
 the `add_job` option of the same name above.

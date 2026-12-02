@@ -28,6 +28,9 @@ The `addJob` arguments are as follows:
 - `payload`: an optional JSON-compatible object to give the task more context on
   what it is doing, or a list of these objects in &ldquo;batch job&rdquo; mode
 - `options`: an optional object specifying:
+  - `notify`: set to `true` to wake idle workers on commit, e.g.
+    `await addJob("send_email", payload, { notify: true })`. Omit to use the
+    producer connection's `graphile_worker.use_notify` setting (off when unset).
   - `queueName`: if you want certain jobs to run one at a time, add them to the
     same named queue (defaults to null which enables parallelization)
   - `runAt`: a `Date` to schedule this task to run in the future
@@ -124,6 +127,9 @@ export interface TaskSpec {
    * cannot run at runtime. (Default: null)
    */
   flags?: string[];
+
+  /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
+  notify?: boolean;
 }
 ```
 
