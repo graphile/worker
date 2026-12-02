@@ -165,8 +165,8 @@ begin
   and jobs.key = spec.job_key
   and is_available is not true;
   if notify is true and cardinality(specs) > 0 then
-    -- WARNING: this count is not 100% accurate; 'on conflict' clause will cause it to be an overestimate
-    perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || array_length(specs, 1)::text || '}');
+    -- Count submitted specs, including jobs updated on conflict.
+    perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || cardinality(specs)::text || '}');
   end if;
   -- TODO: is there a risk that a conflict could occur depending on the
   -- isolation level?
@@ -261,15 +261,12 @@ CREATE FUNCTION graphile_worker.permanently_fail_jobs(job_ids bigint[], error_me
     )
     returning *;
 $$;
-CREATE FUNCTION graphile_worker.remove_job(job_key text, notify boolean DEFAULT (current_setting('graphile_worker.use_notify'::text, true))::boolean) RETURNS graphile_worker._private_jobs
-    LANGUAGE plpgsql
+CREATE FUNCTION graphile_worker.remove_job(job_key text) RETURNS graphile_worker._private_jobs
+    LANGUAGE plpgsql STRICT
     AS $$
 declare
   v_job "graphile_worker"._private_jobs;
 begin
-  if job_key is null then
-    return null;
-  end if;
   -- Delete job if not locked
   delete from "graphile_worker"._private_jobs as jobs
     where key = job_key
@@ -280,9 +277,6 @@ begin
     )
   returning * into v_job;
   if not (v_job is null) then
-    if notify is true then
-      perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":-1}');
-    end if;
     return v_job;
   end if;
   -- Otherwise prevent job from retrying, and clear the key
@@ -424,5 +418,5 @@ COPY graphile_worker.migrations (id, ts, breaking) FROM stdin;
 18	1970-01-01 00:00:00.000000+00	f
 19	1970-01-01 00:00:00.000000+00	t
 20	1970-01-01 00:00:00.000000+00	f
-21	1970-01-01 00:00:00.000000+00	t
+21	1970-01-01 00:00:00.000000+00	f
 \.

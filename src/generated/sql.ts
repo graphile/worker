@@ -2558,14 +2558,19 @@ begin
 end;
 $$;
 `,
-  "000021.sql": String.raw`--! breaking-change
-drop function :GRAPHILE_WORKER_SCHEMA.add_job(text, json, text, timestamptz, integer, text, integer, text[], text);
-drop function :GRAPHILE_WORKER_SCHEMA.add_jobs(:GRAPHILE_WORKER_SCHEMA.job_spec[], boolean);
-drop function :GRAPHILE_WORKER_SCHEMA.remove_job(text);
-
-CREATE OR REPLACE FUNCTION :GRAPHILE_WORKER_SCHEMA.add_job(identifier text, payload json DEFAULT NULL::json, queue_name text DEFAULT NULL::text, run_at timestamp with time zone DEFAULT NULL::timestamp with time zone, max_attempts integer DEFAULT NULL::integer, job_key text DEFAULT NULL::text, priority integer DEFAULT NULL::integer, flags text[] DEFAULT NULL::text[], job_key_mode text DEFAULT 'replace'::text, notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean) RETURNS :GRAPHILE_WORKER_SCHEMA._private_jobs
-    LANGUAGE plpgsql
-    AS $$
+  "000021.sql": String.raw`drop function :GRAPHILE_WORKER_SCHEMA.add_job restrict;
+create or replace function :GRAPHILE_WORKER_SCHEMA.add_job(
+  identifier text,
+  payload json DEFAULT NULL::json,
+  queue_name text DEFAULT NULL::text,
+  run_at timestamp with time zone DEFAULT NULL::timestamp with time zone,
+  max_attempts integer DEFAULT NULL::integer,
+  job_key text DEFAULT NULL::text,
+  priority integer DEFAULT NULL::integer,
+  flags text[] DEFAULT NULL::text[],
+  job_key_mode text DEFAULT 'replace'::text,
+  notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean
+) returns :GRAPHILE_WORKER_SCHEMA._private_jobs as $$
 declare
   v_job :GRAPHILE_WORKER_SCHEMA._private_jobs;
 begin
@@ -2656,11 +2661,15 @@ begin
     raise exception 'Invalid job_key_mode value, expected ''replace'', ''preserve_run_at'' or ''unsafe_dedupe''.' using errcode = 'GWBKM';
   end if;
 end;
-$$;
+$$ language plpgsql;
 
-CREATE OR REPLACE FUNCTION :GRAPHILE_WORKER_SCHEMA.add_jobs(specs :GRAPHILE_WORKER_SCHEMA.job_spec[], job_key_preserve_run_at boolean DEFAULT false, notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean) RETURNS SETOF :GRAPHILE_WORKER_SCHEMA._private_jobs
-    LANGUAGE plpgsql
-    AS $$
+drop function :GRAPHILE_WORKER_SCHEMA.add_jobs(:GRAPHILE_WORKER_SCHEMA.job_spec[], boolean) restrict;
+create or replace function :GRAPHILE_WORKER_SCHEMA.add_jobs(
+  specs :GRAPHILE_WORKER_SCHEMA.job_spec[],
+  job_key_preserve_run_at boolean DEFAULT false,
+  notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean
+) returns setof :GRAPHILE_WORKER_SCHEMA._private_jobs
+as $$
 begin
   -- Ensure all the tasks exist (insert only missing identifiers so identity is not consumed)
   insert into :GRAPHILE_WORKER_SCHEMA._private_tasks as tasks (identifier)
@@ -2699,8 +2708,8 @@ begin
   and is_available is not true;
 
   if notify is true and cardinality(specs) > 0 then
-    -- WARNING: this count is not 100% accurate; 'on conflict' clause will cause it to be an overestimate
-    perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || array_length(specs, 1)::text || '}');
+    -- Count submitted specs, including jobs updated on conflict.
+    perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":' || cardinality(specs)::text || '}');
   end if;
 
   -- TODO: is there a risk that a conflict could occur depending on the
@@ -2757,17 +2766,14 @@ begin
   where jobs.locked_at is null
   returning *;
 end;
-$$;
+$$ language plpgsql;
 
-CREATE OR REPLACE FUNCTION :GRAPHILE_WORKER_SCHEMA.remove_job(job_key text, notify boolean DEFAULT current_setting('graphile_worker.use_notify', true)::boolean) RETURNS :GRAPHILE_WORKER_SCHEMA._private_jobs
-    LANGUAGE plpgsql
-    AS $$
+create or replace function :GRAPHILE_WORKER_SCHEMA.remove_job(job_key text)
+returns :GRAPHILE_WORKER_SCHEMA._private_jobs
+as $$
 declare
   v_job :GRAPHILE_WORKER_SCHEMA._private_jobs;
 begin
-  if job_key is null then
-    return null;
-  end if;
   -- Delete job if not locked
   delete from :GRAPHILE_WORKER_SCHEMA._private_jobs as jobs
     where key = job_key
@@ -2778,9 +2784,6 @@ begin
     )
   returning * into v_job;
   if not (v_job is null) then
-    if notify is true then
-      perform pg_notify('jobs:insert', '{"r":' || random()::text || ',"count":-1}');
-    end if;
     return v_job;
   end if;
   -- Otherwise prevent job from retrying, and clear the key
@@ -2793,6 +2796,6 @@ begin
   returning * into v_job;
   return v_job;
 end;
-$$;
+$$ language plpgsql strict;
 `,
 };
