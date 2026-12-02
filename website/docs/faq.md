@@ -8,13 +8,20 @@ and maybe it'll end up on this page!
 
 ## Is LISTEN/NOTIFY used by default, and will this pose a problem for pgBouncer?
 
-Workers listen by default. As of v0.19, adding a job wakes idle workers on
-commit only if the producer opts in. For latency-sensitive work, pass
-`notify: true` to `addJob` or `notify => true` to SQL `add_job`. Otherwise idle
-workers pick up runnable jobs on their next poll (every two seconds by default).
-If you increased `pollInterval` in an earlier release, review that interval or
-enable notifications on your producer connections with
-`graphile_worker.use_notify = on`.
+As of v0.19, **job notifications are opt-in**. Each worker pool automatically
+issues `LISTEN` when its listener connection opens. Keeping that session open
+uses a database connection, but an idle listener adds very little work.
+
+The cost that can affect enqueue throughput comes from sending notifications.
+PostgreSQL queues each `NOTIFY` at commit and delivers it to sessions listening
+on the channel. At high enqueue rates, concurrent producers can contend for the
+notification queue, especially if every job sends a notification.
+
+For latency-sensitive work, pass `notify: true` to `addJob` or `notify => true`
+to SQL `add_job`. Otherwise idle workers pick up runnable jobs on their next
+poll (every two seconds by default). If you increased `pollInterval` in an
+earlier release, review that interval or enable notifications on your producer
+connections with `graphile_worker.use_notify = on`.
 
 Workers need a direct or session-pooled connection to receive notifications
 reliably. Producers can enqueue through a transaction pool.
