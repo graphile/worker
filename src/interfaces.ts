@@ -130,7 +130,7 @@ export interface AddJobsJobSpec<
 export type AddJobsFunction = <TSpecs extends readonly AddJobsJobSpec[]>(
   jobSpecs: TSpecs,
   jobKeyPreserveRunAt?: boolean,
-  /** Request one worker notification for the batch. Defaults to graphile_worker.use_notify. */
+  /** Wake idle workers once for the batch. Defaults to graphile_worker.use_notify. */
   notify?: boolean,
 ) => Promise<ReadonlyArray<Job>>;
 

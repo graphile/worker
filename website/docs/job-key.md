@@ -134,9 +134,7 @@ Pending jobs may also be removed using `job_key`:
 SELECT graphile_worker.remove_job('abc');
 ```
 
-The optional second argument `notify` defaults to the connection's
-`graphile_worker.use_notify` setting. Pass `notify => true` to send a
-notification when a job is deleted.
+Removing a job does not emit a PostgreSQL notification.
 
 ## `job_key` caveats
 

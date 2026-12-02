@@ -40,7 +40,16 @@ test("job notifications use the producer's setting unless explicitly overridden"
     await client.query(`select ${schema}.add_job('example', notify => null)`);
     expect(counts.splice(0)).toEqual([1, 2]);
 
+    await addJob("example", {}, { jobKey: "removed", notify: false });
+    await client.query(`select ${schema}.remove_job('removed')`);
+    expect(counts).toEqual([]);
+
     await client.query("SET graphile_worker.use_notify = off");
+    await client.query(
+      `select ${schema}.add_job('example', '{}', 'mail', now(), 3, 'email', -1, null, 'replace', true)`,
+    );
+    expect(counts.splice(0)).toEqual([1]);
+
     const spec = {
       jobKey: "key",
       jobKeyMode: "unsafe_dedupe",
@@ -48,7 +57,22 @@ test("job notifications use the producer's setting unless explicitly overridden"
     } as const;
     await addJob("example", {}, spec);
     await addJob("example", {}, spec);
-    await client.query(`select ${schema}.remove_job('key', notify => true)`);
-    await client.query(`select ${schema}.remove_job('key', notify => true)`);
-    expect(counts).toEqual([1, -1]);
+    await client.query(`select ${schema}.remove_job('key')`);
+    await client.query(`select ${schema}.remove_job('key')`);
+    expect(counts).toEqual([1]);
+  }));
+
+test("legacy positional calls resolve even with untyped literals and NULLs", () =>
+  withPgClient(async (client) => {
+    await client.query(`select ${schema}.add_job('example')`);
+    await client.query(`select ${schema}.add_job('example', null)`);
+    await client.query(`select ${schema}.add_job('example', '{}', null, null)`);
+    const job = await client.query(
+      `select job_queue_id from ${schema}.add_job('example', '{}', 'true')`,
+    );
+    const { rows } = await client.query(
+      `select queue_name from ${schema}._private_job_queues where id = $1`,
+      [job.rows[0].job_queue_id],
+    );
+    expect(rows).toEqual([{ queue_name: "true" }]);
   }));

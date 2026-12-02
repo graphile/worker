@@ -18,7 +18,7 @@ down a database connection for each call (which is inefficient).
 :::note
 
 The `addJob()` JavaScript method simply defers to the underlying
-[`addJob`](../sql-add-job.md) SQL function.
+[`add_job`](../sql-add-job.md#graphile_workeradd_job) SQL function.
 
 :::
 

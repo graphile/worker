@@ -10,7 +10,7 @@ and maybe it'll end up on this page!
 
 Workers listen by default. As of v0.19, adding a job wakes idle workers on
 commit only if the producer opts in. For latency-sensitive work, pass
-`notify: true` to `addJob` or `notify => true` to the SQL function. Otherwise
+`notify: true` to `addJob` or `notify => true` to SQL `add_job`. Otherwise
 idle workers pick up runnable jobs on their next poll (every two seconds by
 default). If you increased `pollInterval` in an earlier release, review that
 interval or enable notifications on your producer connections with
