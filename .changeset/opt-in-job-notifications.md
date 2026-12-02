@@ -24,7 +24,8 @@ SQL `add_jobs` and JavaScript `addJobs` accept an optional third argument,
 `notify`. Crontab entries support `?notify=true`. Removing a job no longer emits
 a notification.
 
-Before upgrading, rewrite application wrappers that call `add_job` or `add_jobs`
-from SQL-standard `RETURN` or `BEGIN ATOMIC` bodies. Their recorded dependencies
-prevent migration 21 from replacing the functions. See the
+If a `LANGUAGE sql` wrapper calls `add_job` or `add_jobs` and its body starts
+with an unquoted `RETURN` or `BEGIN ATOMIC`, switch to `AS $$ ... $$` before
+upgrading. Ordinary `RETURN` statements inside PL/pgSQL functions are fine. See
+the
 [wrapper examples and upgrade procedure](https://worker.graphile.org/docs/sql-add-job#writing-wrappers-that-survive-upgrades).

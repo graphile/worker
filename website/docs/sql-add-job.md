@@ -133,19 +133,21 @@ task identifier, qualifies the Worker function, and returns a plain job ID.
 
 ### Writing wrappers that survive upgrades
 
-**Do not call Worker functions from SQL-standard `RETURN expression` or
-`BEGIN ATOMIC` function bodies.** PostgreSQL records a dependency on the
-specific Worker function when it creates either of these wrappers. A migration
-that drops and recreates that function will fail while the dependency exists.
+Use a quoted function body (`AS $$ ... $$`) when wrapping `add_job` or
+`add_jobs`, as in the example above. **In PL/pgSQL, use `RETURN` and
+`RETURN NEW` as usual.**
 
-**Avoid both of these definitions:**
+For `LANGUAGE sql` wrappers, avoid the two forms below. In each, the body starts
+with `RETURN` or `BEGIN ATOMIC` outside any quotes. PostgreSQL records a
+dependency on the Worker function that can block an upgrade.
 
 ```sql
--- Do not use a SQL-standard RETURN body.
+-- Avoid: RETURN introduces the entire function body.
 CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
-LANGUAGE sql RETURN (graphile_worker.add_job('refresh_catalog')).id;
+LANGUAGE sql
+RETURN (graphile_worker.add_job('refresh_catalog')).id;
 
--- Do not use a SQL-standard BEGIN ATOMIC body either.
+-- Avoid: BEGIN ATOMIC introduces the entire function body.
 CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
 LANGUAGE sql
 BEGIN ATOMIC
@@ -153,12 +155,9 @@ BEGIN ATOMIC
 END;
 ```
 
-Use a dollar-quoted SQL body (`AS $$ ... $$`) as in the working example above,
-or a dollar-quoted PL/pgSQL body. An ordinary PL/pgSQL `RETURN` or `RETURN NEW`
-inside that body is fine. If an existing wrapper uses either SQL-standard body,
-use `CREATE OR REPLACE FUNCTION` to rewrite it with a quoted body before
-upgrading. Keep its signature, security mode, and function settings. This
-guidance applies to both `add_job` and `add_jobs`.
+If your wrapper uses either form, switch to a quoted body with
+`CREATE OR REPLACE FUNCTION` before upgrading. Keep its signature, security
+mode, and function settings.
 
 ### Example: simple trigger
 
