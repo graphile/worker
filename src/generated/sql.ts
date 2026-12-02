@@ -2663,7 +2663,7 @@ begin
 end;
 $$ language plpgsql;
 
-drop function :GRAPHILE_WORKER_SCHEMA.add_jobs(:GRAPHILE_WORKER_SCHEMA.job_spec[], boolean) restrict;
+drop function :GRAPHILE_WORKER_SCHEMA.add_jobs restrict;
 create or replace function :GRAPHILE_WORKER_SCHEMA.add_jobs(
   specs :GRAPHILE_WORKER_SCHEMA.job_spec[],
   job_key_preserve_run_at boolean DEFAULT false,
