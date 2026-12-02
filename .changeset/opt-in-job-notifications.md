@@ -8,16 +8,19 @@ pro-actively, rather than waiting for it's next poll (`pollInterval` defaults to
 2 seconds).
 
 Making `NOTIFY` opt-in should improve job queue performance and reducing stress
-on the database/WAL, the trade-off being adding an average `pollInterval/2`
-latency in picking up new jobs when the job queue is idle and `notify: true` is
-not specified.
+on the database/WAL, the trade-off being adding an average `pollInterval / 2`
+(default: ~1 second) latency in picking up new jobs when the job queue is idle
+and `notify: true` is not specified.
 
 To restore the previous default, set the PostgreSQL setting
-`graphile_worker.use_notify = on` (but `notify: false` will still disable
-notify).
+`graphile_worker.use_notify = on` (specifying `notify: false` will override this
+global default).
 
-SQL `add_job` and `add_jobs` now accept the new trailing `notify` argument.
-JavaScript `addJobs(specs, jobKeyPreserveRunAt, notify)` accepts one flag for
-the batch, and crontab entries support `?notify=true`. Reapply any custom
-function grants or revocations, and update database objects that depend on the
-old signatures.
+SQL `add_job` gains a new optional argument, `notify`, positioned at the end to
+maintain compatibility as much as possible. Use named arguments to specify it,
+for example, `add_job('send_email', notify => true)` requests immediate pickup.
+
+SQL `add_jobs` and JavaScript `addJobs` accept `notify` on individual job specs.
+For positional SQL casts to `job_spec`, append a ninth field (`NULL` uses the
+connection default). Crontab entries support `?notify=true`. Removing a job no
+longer emits a notification.
