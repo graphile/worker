@@ -353,6 +353,8 @@ choose a time between this and `maxResetLockedInterval`.
 Type: `number | undefined`  
 Default value: `2000`
 
+How long idle workers wait between polls, in milliseconds.
+
 ### worker.preparedStatements
 
 Type: `boolean | undefined`  

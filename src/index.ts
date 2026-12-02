@@ -135,6 +135,7 @@ declare global {
       maxPoolSize?: number;
 
       /**
+       * How long idle workers wait between polls, in milliseconds.
        *
        * @defaultValue `2000` */
       pollInterval?: number;

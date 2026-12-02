@@ -29,7 +29,7 @@ async function main() {
 
   // Warm up
   await pgPool.query(
-    `select graphile_worker.add_job('latency', json_build_object('id', -i)) from generate_series(1, 100) i`,
+    `select graphile_worker.add_job('latency', json_build_object('id', -i), notify => true) from generate_series(1, 100) i`,
   );
   await forEmptyQueue(pgPool);
   // Reset
@@ -49,7 +49,7 @@ async function main() {
         deferreds[id] = deferred();
         startTimes[id] = process.hrtime();
         await client.query(
-          `select graphile_worker.add_job('latency', json_build_object('id', $1::int))`,
+          `select graphile_worker.add_job('latency', json_build_object('id', $1::int), notify => true)`,
           [id],
         );
         await deferreds[id];

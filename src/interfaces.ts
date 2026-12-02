@@ -119,6 +119,17 @@ export interface AddJobsJobSpec<
 
   /** Must NOT set jobKeyMode for addJobs; use addJob if you need that. */
   jobKeyMode?: never;
+
+  /** Pass notify in the options object to addJobs to apply it to the whole batch. */
+  notify?: never;
+}
+
+export interface AddJobsOptions {
+  /** Preserve run_at when replacing a job with the same key. Defaults to false. */
+  jobKeyPreserveRunAt?: boolean;
+
+  /** Wake idle workers once for the batch. Defaults to graphile_worker.use_notify. */
+  notify?: boolean | null;
 }
 
 /**
@@ -129,7 +140,8 @@ export interface AddJobsJobSpec<
  */
 export type AddJobsFunction = <TSpecs extends readonly AddJobsJobSpec[]>(
   jobSpecs: TSpecs,
-  jobKeyPreserveRunAt?: boolean,
+  /** A boolean is shorthand for { jobKeyPreserveRunAt }. */
+  options?: boolean | AddJobsOptions,
 ) => Promise<ReadonlyArray<Job>>;
 
 export interface Helpers {
@@ -341,6 +353,9 @@ export interface CronItemOptions {
    * Avoid using high cardinality values (e.g., random strings, UUIDs, timestamps)
    * as this degrades performance and requires periodic database cleanup. */
   queueName?: string;
+
+  /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
+  notify?: boolean | null;
 
   /** Optionally set the job priority */
   priority?: number;
@@ -633,6 +648,9 @@ export interface TaskSpec {
    */
   jobKeyMode?: "replace" | "preserve_run_at" | "unsafe_dedupe";
 
+  /** Wake idle workers on enqueue. Defaults to graphile_worker.use_notify. */
+  notify?: boolean | null;
+
   /**
    * Flags for the job, can be used to dynamically filter which jobs can and
    * cannot run at runtime. (Default: null)
@@ -751,7 +769,7 @@ export interface SharedOptions {
  */
 export interface WorkerSharedOptions extends SharedOptions {
   /**
-   * How long to wait between polling for jobs in milliseconds (for jobs scheduled in the future/retries)
+   * How long to wait between polling for jobs in milliseconds while idle
    */
   pollInterval?: number;
 }
@@ -859,6 +877,7 @@ export interface CronJob {
   runAt: string;
   jobKey?: string;
   jobKeyMode: CronItemOptions["jobKeyMode"];
+  notify?: boolean | null;
   maxAttempts?: number;
   priority?: number;
 }

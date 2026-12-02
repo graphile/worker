@@ -94,6 +94,8 @@ Currently we support the following `opts`:
   existing job with this key, if present.
 - `jobKeyMode=replace|preserve_run_at` &mdash; if `jobKey` is specified, affects
   what it does.
+- `notify=true|false` &mdash; wake idle workers when this entry enqueues a job.
+  Omit to use the connection's `graphile_worker.use_notify` setting.
 - `priority=n` where `n` is a relatively small integer &mdash; override the
   priority of the job.
 
@@ -239,6 +241,7 @@ has the following properties:
   - `maxAttempts`: the maximum number of attempts we'll give the job
   - `queueName`: if you want the job to run serially, you can add it to a named
     queue
+  - `notify`: optionally request a worker notification on enqueue
   - `priority`: optionally override the priority of the job
 - `payload`: an optional payload object to merge into the generated payload for
   the job

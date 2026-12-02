@@ -133,9 +133,8 @@ cleanup operations you would like to undertake.
 
 :::tip
 
-If you find yourself calling this quite often or on a schedule, it's likely that
-you are doing something wrong (e.g. allowing jobs to permafail, using random
-values for job queue names, etc).
+If large numbers of records accumulate between cleanups, investigate repeated
+job failures or high-cardinality queue names.
 
 :::
 
