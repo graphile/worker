@@ -505,6 +505,9 @@ export function runTaskListInternal(
     }
 
     async function release() {
+      // Once released, a late failure of a pending query (e.g. the LISTEN
+      // below) must not release the client again or reconnect.
+      errorHandled = true;
       // No need to call changeListener.release() because the client errored
       changeListener = null;
       client.removeListener("notification", handleNotification);
