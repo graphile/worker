@@ -35,7 +35,9 @@ async function withListenTestPool<T>(
 }
 
 function trackListenEvents(events: EventEmitter) {
-  const listenClients: PoolClient[] = [];
+  // `processID` is set on a pg Client once connected but isn't on the
+  // PoolClient type.
+  const listenClients: Array<PoolClient & { processID: number | null }> = [];
   const counts = { success: 0, error: 0, release: 0 };
   events.on("pool:listen:success", ({ client }) => {
     counts.success++;
