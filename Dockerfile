@@ -14,19 +14,13 @@ COPY ./scripts ./scripts
 RUN yarn run prepack
 RUN yarn workspaces focus --all --production && yarn cache clean
 
-FROM node:24-alpine as clean
-
-COPY package.json yarn.lock .yarnrc.yml /worker/
-
-COPY *.md /worker/
-COPY --from=builder /worker/node_modules/ /worker/node_modules/
-COPY --from=builder /worker/dist/ /worker/dist/
-COPY --from=builder /worker/sql/ /worker/sql/
-
 FROM node:24-alpine
 LABEL description="High performance Node.js/PostgreSQL job queue "
 
 WORKDIR /worker/
 ENTRYPOINT ["./dist/cli.js"]
 
-COPY --from=clean /worker/ /worker/
+COPY package.json yarn.lock .yarnrc.yml *.md /worker/
+COPY --from=builder /worker/node_modules/ /worker/node_modules/
+COPY --from=builder /worker/dist/ /worker/dist/
+COPY --from=builder /worker/sql/ /worker/sql/
