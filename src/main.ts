@@ -1286,7 +1286,7 @@ export function _runTaskList(
           },
           BATCH_RETRY_OPTIONS,
         )
-      : unbatched((job: Parameters<CompleteJobFunction>[0]) =>
+      : unbatched((job) =>
           batchCompleteJobs(
             compiledSharedOptions,
             withPgClient.withRetries,
@@ -1331,7 +1331,7 @@ export function _runTaskList(
           },
           BATCH_RETRY_OPTIONS,
         )
-      : unbatched((spec: Parameters<FailJobFunction>[0]) =>
+      : unbatched((spec) =>
           batchFailJobs(
             compiledSharedOptions,
             withPgClient.withRetries,
