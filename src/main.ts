@@ -1496,16 +1496,18 @@ function batch<TSpec, TResult>(
 
   let backpressure: Deferred<void> | null = null;
   function holdup() {
-    if (!backpressure) {
+    if (backpressure === null) {
       incrementPending();
       backpressure = defer();
     }
   }
   function allgood() {
     if (backpressure) {
-      backpressure.resolve();
+      const deferred = backpressure;
+      backpressure = null;
       // Bump a tick to give the things held up by backpressure a chance to register.
       process.nextTick(decrementPending);
+      deferred.resolve();
     }
   }
 
@@ -1589,7 +1591,7 @@ function batch<TSpec, TResult>(
       await promise;
     },
     fn(spec) {
-      if (backpressure) {
+      if (backpressure !== null) {
         return backpressure.then(() => handleSpec(spec));
       } else {
         return handleSpec(spec);
