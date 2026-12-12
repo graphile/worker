@@ -555,12 +555,85 @@ export const RETRYABLE_ERROR_CODES: Record<
   // @ts-ignore
   __proto__: null,
 
+  // Safe to retry: nothing executed, or the transaction was rolled back
+  "08001": { minDelay: 3000, maxDelay: 120_000 }, // sqlclient_unable_to_establish_sqlconnection
   "40001": { minDelay: 50, maxDelay: 5_000 }, // serialization_failure
   "40P01": { minDelay: 50, maxDelay: 5_000 }, // deadlock_detected
+  "53300": { minDelay: 3000, maxDelay: 120_000 }, // too_many_connections
+  "55P03": { minDelay: 50, maxDelay: 120_000 }, // lock_not_available
   "57P03": { minDelay: 3000, maxDelay: 120_000 }, // cannot_connect_now
+  "57P05": { minDelay: 50, maxDelay: 5_000 }, // idle_session_timeout
+  EAI_AGAIN: { minDelay: 3000, maxDelay: 120_000 }, // temporary DNS failure
+  ECONNREFUSED: { minDelay: 3000, maxDelay: 120_000 }, // server not accepting connections (e.g. restarting)
   EHOSTUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // no connection to the server
+  ENETUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // network unreachable
+  // These, when received from `await pgClient.query`, almost certainly mean
+  // the statement failed/was rolled back. When received from
+  // `pgClient.on('error', ...)` we can't be so sure.
+  "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown
+  "57P02": { minDelay: 3000, maxDelay: 120_000 }, // crash_shutdown
+  // These are safe/retryable on connect, but later in the connection it is not
+  ETIMEDOUT_connect: { minDelay: 3000, maxDelay: 120_000 }, // timeout
+  ECONNRESET_connect: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
+
+  // Less safe: something went wrong after we issued the request and we're not
+  // certain whether or not it was committed/rolled back. Either way, if our
+  // action is idempotent, retrying should be fine _unless_ something else
+  // modified the job in the mean time. We're going to take the best effort
+  // approach.
+  EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
   ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
+  ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
 };
+
+const CONNECTION_LOST_RETRY_OPTIONS: Omit<
+  RetryOptions,
+  "maxAttempts" | "multiplier"
+> = { minDelay: 3000, maxDelay: 120_000 };
+
+/** Returns options for an error that should be retried, or undefined. */
+export function getRetryOptionsForError(
+  e:
+    | { code?: unknown; syscall?: unknown; message?: unknown }
+    | null
+    | undefined,
+): Omit<RetryOptions, "maxAttempts" | "multiplier"> | undefined {
+  if (e == null) {
+    return undefined;
+  }
+
+  const code = e.code;
+  if (code != null) {
+    // Specific first
+    const syscall = e.syscall;
+    if (syscall != null) {
+      const retryable = RETRYABLE_ERROR_CODES[`${code}_${syscall}`];
+      if (retryable !== undefined) {
+        return retryable;
+      }
+    }
+
+    // Otherwise, check the code in general
+    const retryable = RETRYABLE_ERROR_CODES[String(code)];
+    if (retryable !== undefined) {
+      return retryable;
+    }
+  }
+
+  /* `pg` reports a connection that the server closed mid-query (e.g. during a
+   * restart) as "Connection terminated" / "Connection terminated unexpectedly"
+   * with no `code`. This is not 100% safe, since we don't know if the
+   * transaction committed or not, but we follow the same best effort approach
+   * outlined above */
+  if (
+    typeof e.message === "string" &&
+    e.message.startsWith("Connection terminated")
+  ) {
+    return CONNECTION_LOST_RETRY_OPTIONS;
+  }
+
+  return undefined;
+}
 
 const MAX_RETRIES = 100;
 
@@ -581,7 +654,7 @@ export function makeEnhancedWithPgClient(
         return await withPgClient(...args);
       } catch (rawE) {
         const e = coerceError(rawE);
-        const retryable = RETRYABLE_ERROR_CODES[e.code as string];
+        const retryable = getRetryOptionsForError(e);
         if (retryable) {
           lastError = e;
           const delay = calculateDelay(attempts, {
@@ -606,7 +679,9 @@ export function makeEnhancedWithPgClient(
 export const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function coerceError(err: unknown): Error & { code?: unknown } {
+export function coerceError(
+  err: unknown,
+): Error & { code?: unknown; syscall?: unknown } {
   if (err instanceof Error) {
     return err;
   } else {
