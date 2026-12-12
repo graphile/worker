@@ -618,7 +618,9 @@ export function getRetryOptionsForError(
 
   /* `pg` reports a connection that the server closed mid-query (e.g. during a
    * restart) as "Connection terminated" / "Connection terminated unexpectedly"
-   * with no `code`. */
+   * with no `code`. This is not 100% safe, since we don't know if the
+   * transaction committed or not, but we follow the same best effort approach
+   * outlined above */
   if (
     typeof e.message === "string" &&
     e.message.startsWith("Connection terminated")
