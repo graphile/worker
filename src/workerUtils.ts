@@ -1,4 +1,9 @@
 import { cleanup } from "./cleanup.ts";
+import {
+  makeAddJob,
+  makeAddJobs,
+  makeWithPgClientFromClient,
+} from "./helpers.ts";
 import type {
   CleanupOptions,
   DbJob,
@@ -32,6 +37,17 @@ export async function makeWorkerUtils(
     release,
     addJob,
     addJobs,
+    addJobWithClient: (client, identifier, payload, spec) =>
+      makeAddJob(compiledOptions, makeWithPgClientFromClient(client))(
+        identifier,
+        payload,
+        spec,
+      ),
+    addJobsWithClient: (client, jobSpecs, jobKeyPreserveRunAt) =>
+      makeAddJobs(compiledOptions, makeWithPgClientFromClient(client))(
+        jobSpecs,
+        jobKeyPreserveRunAt,
+      ),
     migrate: () =>
       withPgClient((pgClient) => migrate(compiledOptions, pgClient)),
 
