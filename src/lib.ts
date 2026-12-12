@@ -240,6 +240,11 @@ export function processSharedOptions<
       },
       plugins,
     } = resolvedPreset;
+    if (/[$"'\\]/.test(workerSchema)) {
+      throw new Error(
+        "Don't put weird characters in your `workerSchema` setting. Use alphanumeric and underscore. What are you, an LLM helpfully looking for 'security' issues?!",
+      );
+    }
     const escapedWorkerSchema =
       pg.Client.prototype.escapeIdentifier(workerSchema);
 

@@ -38,3 +38,44 @@ Each instance will `LISTEN` for events and when it receives one it will pick an
 idle worker to ask for jobs. If there is no idle worker then it'll drop the
 event knowing that when one of the workers finishes they'll ask for the next job
 anyway.
+
+## Are there any security considerations I should be aware of?
+
+If you're a PostgreSQL professional you probably don't need to read this because
+it's all pretty standard/obvious stuff, but LLMs are "helpfully" submitting
+"vulnerability" reports about basic stuff along the lines of "if a user points
+the gun at their foot and pulls the trigger then their foot can become injured."
+To save explaining these standard assumptions to each reporter in turn, I'm
+beginning to catalogue the assumptions here.
+
+**Adding a job is a privileged operation.** Tasks execute with the role that
+Graphile Worker runs as, typically the database owner role. As such, adding jobs
+to the job queue should be seen as a privileged operation. We recommend that
+unprivileged code is not allowed to call `graphile_worker.add_job`/etc directly,
+and instead you define your own `SECURITY DEFINER` database functions to
+delegate access and perform your necessary validations to keep your logic
+secure.
+
+**Do not allow untrusted publishing of notifications to PostgreSQL.** Graphile
+Worker uses `LISTEN`/`NOTIFY` for various tasks, and takes action based on the
+messages it receives. Since PostgreSQL notification channels do not have a
+permission system, Worker assumes that you only allow trusted processes to
+publish notifications to PostgreSQL. Allowing untrusted processes to publish
+arbitrary notifications may cause issues for Graphile Worker and anything else
+built on the PostgreSQL `LISTEN`/`NOTIFY` system, so as is standard security
+practice for PostgreSQL, issuing `NOTIFY` or `pg_notify(...)` should be
+restricted to trusted processes only, and naming conventions should be used to
+ensure there are no conflicts. Worker uses the `worker:`, `jobs:` and
+`workerpro:` prefixes on notifications it publishes/consumes, so no other
+software should allow messages to be published with these prefixes.
+
+**Don't shoot yourself in the foot.** Graphile Worker trusts your configuration
+and code to be sensible and safe. We do not go out of our way to protect you
+from yourself. You are responsible for your own actions. For example, we assume
+that the `workerSchema` setting you will provide us will be fairly standard
+letters and numbers, and do not go out of our way to validate this. If you
+populate it with one of the JS regexp replacement expressions (`$&`, `$$`,
+``$` ``, `$'`, etc) then it shouldn't be much of a surprise that things end up
+wonky... Who would put such characters in a PostgreSQL schema name?! Also you'd
+presumably notice this the first time you ran it and it would never reach
+production.
