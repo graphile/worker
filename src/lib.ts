@@ -570,13 +570,6 @@ export const RETRYABLE_ERROR_CODES: Record<
   // These are safe/retryable on connect, but later in the connection it is not
   ETIMEDOUT_connect: { minDelay: 3000, maxDelay: 120_000 }, // timeout
   ECONNRESET_connect: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
-
-  // Less safe: something went wrong after we issued the request and we're not
-  // certain whether or not it was committed/rolled back. Either way, if our
-  // action is idempotent, retrying should be fine _unless_ something else
-  // modified the job in the mean time. We're going to take the best effort
-  // approach.
-  EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
 };
 
 const CONNECTION_LOST_RETRY_OPTIONS: Omit<
