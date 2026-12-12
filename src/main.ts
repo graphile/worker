@@ -1459,21 +1459,20 @@ export const runTaskListOnce = (
   return pool;
 };
 
+interface Batcher<TSpec> {
+  release(): void | Promise<void>;
+  fn: (spec: TSpec) => void | Promise<void>;
+}
+
 /**
- * On error we'll retry according to retryOptions.
+ * Runs `callback` for each spec straight away (no batching), but tracks in
+ * flight promises so that `release()` can wait for them (since workers don't
+ * await `completeJob`/`failJob`).
  */
-/**
- * Runs `callback` for each spec straight away (no batching), but keeps track
- * of the calls still in flight so that `release()` can wait for them. Workers
- * don't await `completeJob`/`failJob`, so without this a graceful shutdown can
- * finish (and the process exit) before a job's outcome is written, leaving
- * the job locked until the stale-lock sweep.
- */
-function unbatched<TSpec>(callback: (spec: TSpec) => Promise<unknown>): {
-  release: () => Promise<void>;
-  fn: (spec: TSpec) => void;
-} {
-  const pending = new Set<Promise<unknown>>();
+function unbatched<TSpec>(
+  callback: (spec: TSpec) => Promise<void>,
+): Batcher<TSpec> {
+  const pending = new Set<Promise<void>>();
   return {
     async release() {
       while (pending.size > 0) {
@@ -1483,13 +1482,15 @@ function unbatched<TSpec>(callback: (spec: TSpec) => Promise<unknown>): {
     fn(spec) {
       const promise = callback(spec);
       pending.add(promise);
-      // This only tracks when the call settles; a rejection still propagates
-      // (unhandled) exactly as it did before, so error handling is unchanged.
       void promise.finally(() => pending.delete(promise));
+      return promise;
     },
   };
 }
 
+/**
+ * On error we'll retry according to retryOptions.
+ */
 function batch<TSpec, TResult>(
   opName: string,
   delay: number,
@@ -1499,10 +1500,7 @@ function batch<TSpec, TResult>(
     specs: ReadonlyArray<TSpec>,
   ) => void | Promise<void>,
   retryOptions?: RetryOptions,
-): {
-  release(): void | Promise<void>;
-  fn: (spec: TSpec) => void | Promise<void>;
-} {
+): Batcher<TSpec> {
   let pending = 0;
   let releasing = false;
   let released = false;
