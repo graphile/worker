@@ -586,7 +586,7 @@ export function getRetryOptionsForError(
     return undefined;
   }
   const retryable = RETRYABLE_ERROR_CODES[e.code as string];
-  if (retryable) {
+  if (retryable !== undefined) {
     return retryable;
   }
   if (
