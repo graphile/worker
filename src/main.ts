@@ -12,9 +12,8 @@ import {
   makeWorkerShared,
 } from "./helpers.ts";
 import type {
-  CompleteJobFunction,
+  DbJob,
   EnhancedWithPgClient,
-  FailJobFunction,
   GetJobFunction,
   GlobalEventMap,
   GlobalEvents,
@@ -40,6 +39,7 @@ import type { Logger } from "./logger.ts";
 import type { Signal } from "./signals.ts";
 import SIGNALS from "./signals.ts";
 import { batchCompleteJobs } from "./sql/completeJobs.ts";
+import type { FailJobSpec } from "./sql/failJobs.ts";
 import { batchFailJobs, failJobs } from "./sql/failJobs.ts";
 import { batchGetJobs } from "./sql/getJobs.ts";
 import { resetLockedAt } from "./sql/resetLockedAt.ts";
@@ -555,6 +555,11 @@ export function runTaskListInternal(
   pgPool.connect(listenForChanges);
 
   return workerPool;
+}
+
+interface Batcher<TSpec> {
+  release(): void | Promise<void>;
+  fn: (spec: TSpec) => void | Promise<void>;
 }
 
 export function _runTaskList(
@@ -1251,7 +1256,7 @@ export function _runTaskList(
         return jobs[0];
       };
 
-  const { release: releaseCompleteJob, fn: completeJob } = (
+  const { release: releaseCompleteJob, fn: completeJob }: Batcher<DbJob> =
     completeJobBatchDelay >= 0
       ? batch(
           "completeJobs",
@@ -1286,19 +1291,16 @@ export function _runTaskList(
           },
           BATCH_RETRY_OPTIONS,
         )
-      : {
-          release: null,
-          fn: (job) =>
-            batchCompleteJobs(
-              compiledSharedOptions,
-              withPgClient.withRetries,
-              workerPool,
-              [job],
-            ),
-        }
-  ) as { release: (() => void) | null; fn: CompleteJobFunction };
+      : unbatched((job) =>
+          batchCompleteJobs(
+            compiledSharedOptions,
+            withPgClient.withRetries,
+            workerPool,
+            [job],
+          ),
+        );
 
-  const { release: releaseFailJob, fn: failJob } = (
+  const { release: releaseFailJob, fn: failJob }: Batcher<FailJobSpec> =
     failJobBatchDelay >= 0
       ? batch(
           "failJobs",
@@ -1333,17 +1335,14 @@ export function _runTaskList(
           },
           BATCH_RETRY_OPTIONS,
         )
-      : {
-          release: null,
-          fn: (spec) =>
-            batchFailJobs(
-              compiledSharedOptions,
-              withPgClient.withRetries,
-              workerPool,
-              [spec],
-            ),
-        }
-  ) as { release: (() => void) | null; fn: FailJobFunction };
+      : unbatched((spec) =>
+          batchFailJobs(
+            compiledSharedOptions,
+            withPgClient.withRetries,
+            workerPool,
+            [spec],
+          ),
+        );
 
   const createNewWorkerInPool = () => {
     const worker = makeNewWorker(workerShared, {
@@ -1464,6 +1463,30 @@ export const runTaskListOnce = (
 };
 
 /**
+ * Runs `callback` for each spec straight away (no batching), but tracks in
+ * flight promises so that `release()` can wait for them (since workers don't
+ * await `completeJob`/`failJob`).
+ */
+function unbatched<TSpec>(
+  callback: (spec: TSpec) => Promise<void>,
+): Batcher<TSpec> {
+  const pending = new Set<Promise<void>>();
+  return {
+    async release() {
+      while (pending.size > 0) {
+        await Promise.allSettled(pending);
+      }
+    },
+    fn(spec) {
+      const promise = callback(spec);
+      pending.add(promise);
+      void promise.finally(() => pending.delete(promise));
+      return promise;
+    },
+  };
+}
+
+/**
  * On error we'll retry according to retryOptions.
  */
 function batch<TSpec, TResult>(
@@ -1475,10 +1498,7 @@ function batch<TSpec, TResult>(
     specs: ReadonlyArray<TSpec>,
   ) => void | Promise<void>,
   retryOptions?: RetryOptions,
-): {
-  release(): void | Promise<void>;
-  fn: (spec: TSpec) => void | Promise<void>;
-} {
+): Batcher<TSpec> {
   let pending = 0;
   let releasing = false;
   let released = false;
