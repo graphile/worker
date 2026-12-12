@@ -555,6 +555,7 @@ export const RETRYABLE_ERROR_CODES: Record<
   "40001": { minDelay: 50, maxDelay: 5_000 }, // serialization_failure
   "40P01": { minDelay: 50, maxDelay: 5_000 }, // deadlock_detected
   "53300": { minDelay: 3000, maxDelay: 120_000 }, // too_many_connections
+  "55P03": { minDelay: 50, maxDelay: 120_000 }, // lock_not_available
   "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown
   "57P02": { minDelay: 3000, maxDelay: 120_000 }, // crash_shutdown
   "57P03": { minDelay: 3000, maxDelay: 120_000 }, // cannot_connect_now
