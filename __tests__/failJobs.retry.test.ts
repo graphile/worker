@@ -15,14 +15,17 @@ import {
 const options = {};
 
 test.each([
-  ["57P01", "terminating connection due to administrator command"],
-  ["57P03", "the database system is starting up"],
-  ["ECONNREFUSED", "connect ECONNREFUSED 127.0.0.1:5432"],
-  ["ECONNRESET", "read ECONNRESET"],
-])("errors from a Postgres restart are retryable (%s)", (code, message) => {
-  const e = Object.assign(new Error(message), { code });
-  expect(getRetryOptionsForError(e)).toBe(RETRYABLE_ERROR_CODES[code]);
-});
+  ["57P01", undefined, "terminating connection due to administrator command"],
+  ["57P03", undefined, "the database system is starting up"],
+  ["ECONNREFUSED", "connect", "connect ECONNREFUSED 127.0.0.1:5432"],
+  ["ECONNRESET", "connect", "read ECONNRESET"],
+])(
+  "errors from a Postgres restart are retryable (%s)",
+  (code, syscall, message) => {
+    const e = Object.assign(new Error(message), { code, syscall });
+    expect(getRetryOptionsForError(e)).toBe(RETRYABLE_ERROR_CODES[code]);
+  },
+);
 
 test("a connection the server closed mid-query is retryable", () => {
   // pg raises this without a `code`
