@@ -142,6 +142,51 @@ test("gracefulShutdown", async () =>
     expect(job.last_error).toBeTruthy();
   }));
 
+test("gracefulShutdown writes job outcomes before the pool's promise resolves (#663)", async () =>
+  withPgPool(async (pgPool) => {
+    await reset(pgPool, options);
+    let started = 0;
+    const tasks: TaskList = {
+      // Aborted by the graceful shutdown, so it fails
+      job1(_payload, helpers) {
+        started++;
+        return Promise.race([sleep(100000, true), helpers.abortPromise]);
+      },
+      // Finishes during the graceful shutdown, so it completes
+      job2() {
+        started++;
+        return sleep(150);
+      },
+    };
+    const workerPool = runTaskList(
+      { concurrency: 4, gracefulShutdownAbortTimeout: 300, useNodeTime: true },
+      tasks,
+      pgPool,
+    );
+    for (const task of ["job1", "job1", "job1", "job2"]) {
+      await pgPool.query(
+        `select ${ESCAPED_GRAPHILE_WORKER_SCHEMA}.add_job($1, '{}')`,
+        [task],
+      );
+    }
+    await sleepUntil(() => started === 4);
+    await workerPool.gracefulShutdown();
+    await workerPool.promise;
+
+    // No polling: by now every outcome must be in the database, since an
+    // application may end its process (or pool) as soon as this resolves.
+    const jobs = await getJobs(pgPool);
+    expect(jobs.map((j) => j.task_identifier).sort()).toEqual([
+      "job1",
+      "job1",
+      "job1",
+    ]);
+    for (const job of jobs) {
+      expect(job.locked_by).toBeNull();
+      expect(job.last_error).toBeTruthy();
+    }
+  }));
+
 test("jobs in the same named queue run serially even when the local queue is enabled", () =>
   withPgPool(async (pgPool) => {
     await reset(pgPool, options);

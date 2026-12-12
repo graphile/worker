@@ -1286,16 +1286,14 @@ export function _runTaskList(
           },
           BATCH_RETRY_OPTIONS,
         )
-      : {
-          release: null,
-          fn: (job) =>
-            batchCompleteJobs(
-              compiledSharedOptions,
-              withPgClient.withRetries,
-              workerPool,
-              [job],
-            ),
-        }
+      : unbatched((job: Parameters<CompleteJobFunction>[0]) =>
+          batchCompleteJobs(
+            compiledSharedOptions,
+            withPgClient.withRetries,
+            workerPool,
+            [job],
+          ),
+        )
   ) as { release: (() => void) | null; fn: CompleteJobFunction };
 
   const { release: releaseFailJob, fn: failJob } = (
@@ -1333,16 +1331,14 @@ export function _runTaskList(
           },
           BATCH_RETRY_OPTIONS,
         )
-      : {
-          release: null,
-          fn: (spec) =>
-            batchFailJobs(
-              compiledSharedOptions,
-              withPgClient.withRetries,
-              workerPool,
-              [spec],
-            ),
-        }
+      : unbatched((spec: Parameters<FailJobFunction>[0]) =>
+          batchFailJobs(
+            compiledSharedOptions,
+            withPgClient.withRetries,
+            workerPool,
+            [spec],
+          ),
+        )
   ) as { release: (() => void) | null; fn: FailJobFunction };
 
   const createNewWorkerInPool = () => {
@@ -1466,6 +1462,34 @@ export const runTaskListOnce = (
 /**
  * On error we'll retry according to retryOptions.
  */
+/**
+ * Runs `callback` for each spec straight away (no batching), but keeps track
+ * of the calls still in flight so that `release()` can wait for them. Workers
+ * don't await `completeJob`/`failJob`, so without this a graceful shutdown can
+ * finish (and the process exit) before a job's outcome is written, leaving
+ * the job locked until the stale-lock sweep.
+ */
+function unbatched<TSpec>(callback: (spec: TSpec) => Promise<unknown>): {
+  release: () => Promise<void>;
+  fn: (spec: TSpec) => void;
+} {
+  const pending = new Set<Promise<unknown>>();
+  return {
+    async release() {
+      while (pending.size > 0) {
+        await Promise.allSettled(pending);
+      }
+    },
+    fn(spec) {
+      const promise = callback(spec);
+      pending.add(promise);
+      // This only tracks when the call settles; a rejection still propagates
+      // (unhandled) exactly as it did before, so error handling is unchanged.
+      void promise.finally(() => pending.delete(promise));
+    },
+  };
+}
+
 function batch<TSpec, TResult>(
   opName: string,
   delay: number,
