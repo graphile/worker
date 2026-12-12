@@ -550,22 +550,32 @@ export const RETRYABLE_ERROR_CODES: Record<
   // @ts-ignore
   __proto__: null,
 
+  // Safe to retry: nothing executed, or the transaction was rolled back
   "08001": { minDelay: 3000, maxDelay: 120_000 }, // sqlclient_unable_to_establish_sqlconnection
-  "08006": { minDelay: 3000, maxDelay: 120_000 }, // connection_failure
   "40001": { minDelay: 50, maxDelay: 5_000 }, // serialization_failure
   "40P01": { minDelay: 50, maxDelay: 5_000 }, // deadlock_detected
   "53300": { minDelay: 3000, maxDelay: 120_000 }, // too_many_connections
   "55P03": { minDelay: 50, maxDelay: 120_000 }, // lock_not_available
-  "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown
-  "57P02": { minDelay: 3000, maxDelay: 120_000 }, // crash_shutdown
   "57P03": { minDelay: 3000, maxDelay: 120_000 }, // cannot_connect_now
   "57P05": { minDelay: 50, maxDelay: 5_000 }, // idle_session_timeout
   EAI_AGAIN: { minDelay: 3000, maxDelay: 120_000 }, // temporary DNS failure
-  ENETUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // network unreachable
-  EHOSTUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // no connection to the server
   ECONNREFUSED: { minDelay: 3000, maxDelay: 120_000 }, // server not accepting connections (e.g. restarting)
-  ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
-  ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
+  EHOSTUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // no connection to the server
+  ENETUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // network unreachable
+  // These, when received from `await pgClient.query`, almost certainly mean
+  // the statement failed/was rolled back. When received from
+  // `pgClient.on('error', ...)` we can't be so sure.
+  "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown
+  "57P02": { minDelay: 3000, maxDelay: 120_000 }, // crash_shutdown
+  // These are safe/retryable on connect, but later in the connection it is not
+  ETIMEDOUT_connect: { minDelay: 3000, maxDelay: 120_000 }, // timeout
+  ECONNRESET_connect: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
+
+  // Less safe: something went wrong after we issued the request and we're not
+  // certain whether or not it was committed/rolled back. Either way, if our
+  // action is idempotent, retrying should be fine _unless_ something else
+  // modified the job in the mean time. We're going to take the best effort
+  // approach.
   EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
 };
 
@@ -576,15 +586,26 @@ const CONNECTION_LOST_RETRY_OPTIONS: Omit<
 
 /** Returns options for an error that should be retried, or undefined. */
 export function getRetryOptionsForError(
-  e: { code?: unknown; message?: unknown } | null | undefined,
+  e: { code?: string; syscall?: string; message?: unknown } | null | undefined,
 ): Omit<RetryOptions, "maxAttempts" | "multiplier"> | undefined {
   if (e == null) {
     return undefined;
   }
 
-  const retryable = RETRYABLE_ERROR_CODES[e.code as string];
-  if (retryable !== undefined) {
-    return retryable;
+  const code = e.code;
+  if (code != null) {
+    const retryable = RETRYABLE_ERROR_CODES[String(code)];
+    if (retryable !== undefined) {
+      return retryable;
+    }
+
+    const syscall = e.syscall;
+    if (syscall != null) {
+      const retryable = RETRYABLE_ERROR_CODES[`${code}_${syscall}`];
+      if (retryable !== undefined) {
+        return retryable;
+      }
+    }
   }
 
   /* `pg` reports a connection that the server closed mid-query (e.g. during a
