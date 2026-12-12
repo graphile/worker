@@ -574,27 +574,29 @@ const CONNECTION_LOST_RETRY_OPTIONS: Omit<
   "maxAttempts" | "multiplier"
 > = { minDelay: 3000, maxDelay: 120_000 };
 
-/**
- * Returns the retry options for an error that's safe to retry, or undefined.
- * `pg` reports a connection that the server closed mid-query (e.g. during a
- * restart) as "Connection terminated unexpectedly" with no `code`.
- */
+/** Returns options for an error that should be retried, or undefined. */
 export function getRetryOptionsForError(
   e: { code?: unknown; message?: unknown } | null | undefined,
 ): Omit<RetryOptions, "maxAttempts" | "multiplier"> | undefined {
-  if (!e) {
+  if (e == null) {
     return undefined;
   }
+
   const retryable = RETRYABLE_ERROR_CODES[e.code as string];
   if (retryable !== undefined) {
     return retryable;
   }
+
+  /* `pg` reports a connection that the server closed mid-query (e.g. during a
+   * restart) as "Connection terminated" / "Connection terminated unexpectedly"
+   * with no `code`. */
   if (
     typeof e.message === "string" &&
     e.message.startsWith("Connection terminated")
   ) {
     return CONNECTION_LOST_RETRY_OPTIONS;
   }
+
   return undefined;
 }
 
