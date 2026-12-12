@@ -550,14 +550,22 @@ export const RETRYABLE_ERROR_CODES: Record<
   // @ts-ignore
   __proto__: null,
 
+  "08001": { minDelay: 3000, maxDelay: 120_000 }, // sqlclient_unable_to_establish_sqlconnection
+  "08006": { minDelay: 3000, maxDelay: 120_000 }, // connection_failure
   "40001": { minDelay: 50, maxDelay: 5_000 }, // serialization_failure
   "40P01": { minDelay: 50, maxDelay: 5_000 }, // deadlock_detected
-  "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown (server restarting)
+  "53300": { minDelay: 3000, maxDelay: 120_000 }, // too_many_connections
+  "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown
+  "57P02": { minDelay: 3000, maxDelay: 120_000 }, // crash_shutdown
   "57P03": { minDelay: 3000, maxDelay: 120_000 }, // cannot_connect_now
+  "57P05": { minDelay: 50, maxDelay: 5_000 }, // idle_session_timeout
+  EAI_AGAIN: { minDelay: 3000, maxDelay: 120_000 }, // temporary DNS failure
+  ENETUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // network unreachable
   EHOSTUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // no connection to the server
   ECONNREFUSED: { minDelay: 3000, maxDelay: 120_000 }, // server not accepting connections (e.g. restarting)
   ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
   ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
+  EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
 };
 
 const CONNECTION_LOST_RETRY_OPTIONS: Omit<
