@@ -22,6 +22,47 @@
 > Read more:
 > [Worker Pro Migration](https://worker.graphile.org/docs/pro/migration).
 
+## 0.18.2
+
+### Patch Changes
+
+- [#670](https://github.com/graphile/worker/pull/670)
+  [`66d270b`](https://github.com/graphile/worker/commit/66d270b5895b88c2c46a27b059636267e706ddf0)
+  Thanks [@biplabku](https://github.com/biplabku)! - Fix bug where leaving
+  `completeJobBatchDelay`/`failJobBatchDelay` unset might result in in-progress
+  jobs being left locked on shutdown.
+
+- [#671](https://github.com/graphile/worker/pull/671)
+  [`f6502a0`](https://github.com/graphile/worker/commit/f6502a03d4d8fb191f111d334ca174af60bbc214)
+  Thanks [@benjie](https://github.com/benjie)! - Check that `workerSchema`
+  doesn't contain dollars so that LLMs stop spamming "vulnerability" reports
+  about this nonsense no sensible user would ever trigger.
+
+- [#660](https://github.com/graphile/worker/pull/660)
+  [`51fd9e6`](https://github.com/graphile/worker/commit/51fd9e64c39ccb5f215bf69be84a5aa3f76b2fa0)
+  Thanks [@Devpaul-01](https://github.com/Devpaul-01)! - Convert an internal
+  cache from using a Map to a WeakMap, fixing a memory leak impacting users that
+  call Graphile Worker's methods (e.g. `run()`) many times and provide new
+  options objects each time. Most users will only call `run()` once so would not
+  be impacted by this.
+
+- [#673](https://github.com/graphile/worker/pull/673)
+  [`b7d4b07`](https://github.com/graphile/worker/commit/b7d4b07ade4adab40882e8dbe7359aa1f0555aa1)
+  Thanks [@benjie](https://github.com/benjie)! - Fix bug where batch retry
+  mechanism would have at most 1 attempt.
+
+- [#668](https://github.com/graphile/worker/pull/668)
+  [`1cd8a16`](https://github.com/graphile/worker/commit/1cd8a1664bfbc459efd8546933354ec4b424eba4)
+  Thanks [@joshuavivo](https://github.com/joshuavivo)! - Fix rare issue where
+  "Release called on client which has already been released to the pool." might
+  be thrown when client is released whilst it's `LISTEN` is still in flight.
+
+- [#669](https://github.com/graphile/worker/pull/669)
+  [`6ed8427`](https://github.com/graphile/worker/commit/6ed8427b0f85d0b6ef9b4712fd18b1ded721e093)
+  Thanks [@biplabku](https://github.com/biplabku)! - Expand the collection of
+  retryable error codes from Postgres (e.g. codes related to PostgreSQL
+  restarting / connection acquisition).
+
 ## 0.18.1
 
 ### Patch Changes
