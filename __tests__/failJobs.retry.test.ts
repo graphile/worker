@@ -18,7 +18,7 @@ test.each([
   ["57P01", undefined, "terminating connection due to administrator command"],
   ["57P03", undefined, "the database system is starting up"],
   ["ECONNREFUSED", "connect", "connect ECONNREFUSED 127.0.0.1:5432"],
-  ["ECONNRESET", "connect", "read ECONNRESET"],
+  ["ECONNRESET", "read", "read ECONNRESET"],
 ])(
   "errors from a Postgres restart are retryable (%s)",
   (code, syscall, message) => {
