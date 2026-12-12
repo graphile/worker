@@ -149,7 +149,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - run: corepack enable
 
       - name: Start PostgreSQL 17 on Windows
         if: runner.os == 'Windows'
@@ -193,7 +192,7 @@ jobs:
             -c "ALTER USER postgres PASSWORD 'postgres'"
           "$PG_BIN/createdb" --owner postgres graphile_worker_test
 
-      - run: yarn --immutable
-      - run: yarn prepack
-      - run: yarn test:setupdb
-      - run: yarn test:only --ci
+      - run: corepack yarn --immutable
+      - run: corepack yarn prepack
+      - run: corepack yarn test:setupdb
+      - run: corepack yarn test:only --ci
