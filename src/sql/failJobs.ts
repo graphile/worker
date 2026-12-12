@@ -5,7 +5,9 @@ import type {
   WorkerPool,
 } from "../interfaces.ts";
 import type { CompiledSharedOptions } from "../lib.ts";
-interface Spec {
+
+/** @internal */
+export interface FailJobSpec {
   job: DbJob;
   message: string;
   replacementPayload: undefined | unknown[];
@@ -15,7 +17,7 @@ export async function batchFailJobs(
   compiledSharedOptions: CompiledSharedOptions,
   withPgClient: WithPgClient,
   workerPool: WorkerPool,
-  specs: ReadonlyArray<Spec>,
+  specs: ReadonlyArray<FailJobSpec>,
 ): Promise<void> {
   const poolId = workerPool.id;
   const {
@@ -26,8 +28,8 @@ export async function batchFailJobs(
     },
   } = compiledSharedOptions;
 
-  const specsWithQueues: Spec[] = [];
-  const specsWithoutQueues: Spec[] = [];
+  const specsWithQueues: FailJobSpec[] = [];
+  const specsWithoutQueues: FailJobSpec[] = [];
 
   for (const spec of specs) {
     if (spec.job.job_queue_id != null) {

@@ -12,9 +12,8 @@ import {
   makeWorkerShared,
 } from "./helpers.ts";
 import type {
-  CompleteJobFunction,
+  DbJob,
   EnhancedWithPgClient,
-  FailJobFunction,
   GetJobFunction,
   GlobalEventMap,
   GlobalEvents,
@@ -40,7 +39,7 @@ import type { Logger } from "./logger.ts";
 import type { Signal } from "./signals.ts";
 import SIGNALS from "./signals.ts";
 import { batchCompleteJobs } from "./sql/completeJobs.ts";
-import { batchFailJobs, failJobs } from "./sql/failJobs.ts";
+import { batchFailJobs, failJobs, type FailJobSpec } from "./sql/failJobs.ts";
 import { batchGetJobs } from "./sql/getJobs.ts";
 import { resetLockedAt } from "./sql/resetLockedAt.ts";
 import { makeNewWorker } from "./worker.ts";
@@ -555,6 +554,11 @@ export function runTaskListInternal(
   pgPool.connect(listenForChanges);
 
   return workerPool;
+}
+
+interface Batcher<TSpec> {
+  release(): void | Promise<void>;
+  fn: (spec: TSpec) => void | Promise<void>;
 }
 
 export function _runTaskList(
@@ -1294,7 +1298,7 @@ export function _runTaskList(
             [job],
           ),
         )
-  ) as { release: (() => void) | null; fn: CompleteJobFunction };
+  ) as Batcher<DbJob>;
 
   const { release: releaseFailJob, fn: failJob } = (
     failJobBatchDelay >= 0
@@ -1339,7 +1343,7 @@ export function _runTaskList(
             [spec],
           ),
         )
-  ) as { release: (() => void) | null; fn: FailJobFunction };
+  ) as Batcher<FailJobSpec>;
 
   const createNewWorkerInPool = () => {
     const worker = makeNewWorker(workerShared, {
@@ -1458,11 +1462,6 @@ export const runTaskListOnce = (
 
   return pool;
 };
-
-interface Batcher<TSpec> {
-  release(): void | Promise<void>;
-  fn: (spec: TSpec) => void | Promise<void>;
-}
 
 /**
  * Runs `callback` for each spec straight away (no batching), but tracks in
