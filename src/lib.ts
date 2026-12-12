@@ -582,6 +582,8 @@ export const RETRYABLE_ERROR_CODES: Record<
   // modified the job in the mean time. We're going to take the best effort
   // approach.
   EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
+  ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
+  ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
 };
 
 const CONNECTION_LOST_RETRY_OPTIONS: Omit<
@@ -602,17 +604,19 @@ export function getRetryOptionsForError(
 
   const code = e.code;
   if (code != null) {
-    const retryable = RETRYABLE_ERROR_CODES[String(code)];
-    if (retryable !== undefined) {
-      return retryable;
-    }
-
+    // Specific first
     const syscall = e.syscall;
     if (syscall != null) {
       const retryable = RETRYABLE_ERROR_CODES[`${code}_${syscall}`];
       if (retryable !== undefined) {
         return retryable;
       }
+    }
+
+    // Otherwise, check the code in general
+    const retryable = RETRYABLE_ERROR_CODES[String(code)];
+    if (retryable !== undefined) {
+      return retryable;
     }
   }
 
