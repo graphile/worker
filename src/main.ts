@@ -28,9 +28,9 @@ import type { CompiledSharedOptions, RetryOptions } from "./lib.ts";
 import {
   calculateDelay,
   coerceError,
+  getRetryOptionsForError,
   makeEnhancedWithPgClient,
   processSharedOptions,
-  RETRYABLE_ERROR_CODES,
   safeEmit,
   sleep,
   tryParseJson,
@@ -1519,7 +1519,7 @@ function batch<TSpec, TResult>(
         ) {
           if (previousAttempts > 0) {
             const code = lastError?.code as string;
-            const retryable = RETRYABLE_ERROR_CODES[code];
+            const retryable = getRetryOptionsForError(lastError);
             const delay = calculateDelay(previousAttempts - 1, {
               ...retryOptions,
               // NOTE: `retryable` might be undefined, in which case `retryOptions` wins

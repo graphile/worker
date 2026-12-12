@@ -17,7 +17,7 @@ import type { CompiledSharedOptions, RetryOptions } from "./lib.ts";
 import {
   calculateDelay,
   coerceError,
-  RETRYABLE_ERROR_CODES,
+  getRetryOptionsForError,
   safeEmit,
   sleep,
 } from "./lib.ts";
@@ -507,8 +507,7 @@ export class LocalQueue {
             );
           }
           {
-            const code = lastError?.code as string;
-            const retryable = RETRYABLE_ERROR_CODES[code];
+            const retryable = getRetryOptionsForError(lastError);
             const delay = calculateDelay(attempts - 1, {
               ...RETURN_JOBS_RETRY_OPTIONS,
               // NOTE: `retryable` might be undefined, in which case `RETURN_JOBS_RETRY_OPTIONS` wins

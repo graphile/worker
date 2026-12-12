@@ -552,10 +552,42 @@ export const RETRYABLE_ERROR_CODES: Record<
 
   "40001": { minDelay: 50, maxDelay: 5_000 }, // serialization_failure
   "40P01": { minDelay: 50, maxDelay: 5_000 }, // deadlock_detected
+  "57P01": { minDelay: 3000, maxDelay: 120_000 }, // admin_shutdown (server restarting)
   "57P03": { minDelay: 3000, maxDelay: 120_000 }, // cannot_connect_now
   EHOSTUNREACH: { minDelay: 3000, maxDelay: 120_000 }, // no connection to the server
+  ECONNREFUSED: { minDelay: 3000, maxDelay: 120_000 }, // server not accepting connections (e.g. restarting)
+  ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
   ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
 };
+
+const CONNECTION_LOST_RETRY_OPTIONS: Omit<
+  RetryOptions,
+  "maxAttempts" | "multiplier"
+> = { minDelay: 3000, maxDelay: 120_000 };
+
+/**
+ * Returns the retry options for an error that's safe to retry, or undefined.
+ * `pg` reports a connection that the server closed mid-query (e.g. during a
+ * restart) as "Connection terminated unexpectedly" with no `code`.
+ */
+export function getRetryOptionsForError(
+  e: { code?: unknown; message?: unknown } | null | undefined,
+): Omit<RetryOptions, "maxAttempts" | "multiplier"> | undefined {
+  if (!e) {
+    return undefined;
+  }
+  const retryable = RETRYABLE_ERROR_CODES[e.code as string];
+  if (retryable) {
+    return retryable;
+  }
+  if (
+    typeof e.message === "string" &&
+    e.message.startsWith("Connection terminated")
+  ) {
+    return CONNECTION_LOST_RETRY_OPTIONS;
+  }
+  return undefined;
+}
 
 const MAX_RETRIES = 100;
 
@@ -576,7 +608,7 @@ export function makeEnhancedWithPgClient(
         return await withPgClient(...args);
       } catch (rawE) {
         const e = coerceError(rawE);
-        const retryable = RETRYABLE_ERROR_CODES[e.code as string];
+        const retryable = getRetryOptionsForError(e);
         if (retryable) {
           lastError = e;
           const delay = calculateDelay(attempts, {
