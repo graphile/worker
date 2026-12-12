@@ -24,8 +24,8 @@ test.each([
   (code, syscall, message) => {
     const e = Object.assign(new Error(message), { code, syscall });
     expect(getRetryOptionsForError(e)).toBe(
-      RETRYABLE_ERROR_CODES[code] ??
-        RETRYABLE_ERROR_CODES[`${code}_${syscall}`],
+      RETRYABLE_ERROR_CODES[`${code}_${syscall}`] ??
+        RETRYABLE_ERROR_CODES[code],
     );
   },
 );
