@@ -1,6 +1,6 @@
 import { EventEmitter } from "events";
+import type pg from "pg";
 import type { PoolClient } from "pg";
-import pg from "pg";
 
 import deferred from "../src/deferred.ts";
 import { run } from "../src/index.ts";
@@ -11,28 +11,10 @@ import {
   reset,
   sleep,
   sleepUntil,
+  withPgPool,
 } from "./helpers.ts";
 
 const options: WorkerSharedOptions = {};
-
-async function withListenTestPool<T>(
-  cb: (pgPool: pg.Pool) => Promise<T>,
-): Promise<T> {
-  const pgPool = new pg.Pool({
-    connectionString: databaseDetails!.TEST_CONNECTION_STRING,
-    max: 10,
-  });
-  // The error handlers Worker asks for (https://err.red/wpeh)
-  pgPool.on("error", () => {});
-  pgPool.on("connect", (client) => {
-    client.on("error", () => {});
-  });
-  try {
-    return await cb(pgPool);
-  } finally {
-    await pgPool.end();
-  }
-}
 
 function trackListenEvents(events: EventEmitter) {
   // `processID` is set on a pg Client once connected but isn't on the
@@ -68,7 +50,7 @@ const terminateBackend = (pgPool: pg.Pool, pid: number) =>
   pgPool.query("select pg_terminate_backend($1)", [pid]);
 
 test("listening client reconnects after its backend is terminated", () =>
-  withListenTestPool(async (pgPool) => {
+  withPgPool(async (pgPool) => {
     await reset(pgPool, options);
     const unhandled = captureUnhandledRejections();
     const events = new EventEmitter();
@@ -115,7 +97,7 @@ test("listening client reconnects after its backend is terminated", () =>
   }));
 
 test("stopping while the LISTEN is in flight releases the listening client once", () =>
-  withListenTestPool(async (pgPool) => {
+  withPgPool(async (pgPool) => {
     await reset(pgPool, options);
     const unhandled = captureUnhandledRejections();
 
