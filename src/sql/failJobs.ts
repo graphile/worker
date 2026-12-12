@@ -62,8 +62,6 @@ where job_queues.id = j.job_queue_id and job_queues.locked_by = $1::text;`,
           JSON.stringify(
             specsWithQueues.map(({ job, message, replacementPayload }) => ({
               jobId: job.id,
-              // Only fail the attempt we ran: if this write is replayed after
-              // a lost reply, the job may have been locked again since.
               attempts: job.attempts,
               message,
               payload: replacementPayload,
@@ -92,8 +90,6 @@ where id = (el->>'jobId')::bigint and locked_by = $1::text and attempts = (el->>
           JSON.stringify(
             specsWithoutQueues.map(({ job, message, replacementPayload }) => ({
               jobId: job.id,
-              // Only fail the attempt we ran: if this write is replayed after
-              // a lost reply, the job may have been locked again since.
               attempts: job.attempts,
               message,
               payload: replacementPayload,
