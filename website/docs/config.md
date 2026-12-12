@@ -252,7 +252,7 @@ failure.
 ### worker.fileExtensions
 
 Type: `string[] | undefined`  
-Default value: `[".js", ".cjs", ".mjs"]`
+Default value: `[".js", ".cjs", ".mjs", ".ts", ".mts"]`
 
 A list of file extensions (in priority order) that Graphile Worker should
 attempt to import as Node modules when loading task executors from the file
