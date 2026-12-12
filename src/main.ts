@@ -444,12 +444,10 @@ export function runTaskListInternal(
 
     //----------------------------------------
 
-    let errorHandled = false;
     function onErrorReleaseClientAndTryAgain(e: Error) {
-      if (errorHandled) {
+      if (isReleased) {
         return;
       }
-      errorHandled = true;
       try {
         release();
       } catch (e) {
@@ -504,10 +502,13 @@ export function runTaskListInternal(
       }
     }
 
+    let isReleased = false;
     async function release() {
-      // Once released, a late failure of a pending query (e.g. the LISTEN
-      // below) must not release the client again or reconnect.
-      errorHandled = true;
+      if (isReleased) {
+        return;
+      }
+      isReleased = true;
+
       // No need to call changeListener.release() because the client errored
       changeListener = null;
       client.removeListener("notification", handleNotification);
