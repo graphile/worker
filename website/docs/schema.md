@@ -8,16 +8,24 @@ schema (namespace) called `graphile_worker`, though this is configurable.
 
 ## Only use public APIs
 
-You should interact with Graphile Worker using the APIs documented in this
-website (such as the [`graphile_worker.add_job()` function](/docs/sql-add-job)
-the [administrative functions](/docs/admin-functions), and
-[the `jobs` view](/docs/jobs-view)). Database tables are not a public interface!
+**Treat the Worker schema as read-only. Graphile Worker supports no application
+modifications to the schema or anything it owns.** This includes `GRANT` and
+`REVOKE` on the schema or its functions, RLS and policies,
+`ALTER FUNCTION ... SET`, table settings, triggers, indexes, and direct inserts,
+updates, or deletes. Do not create objects in the Worker schema. Migrations may
+drop and recreate Worker objects.
+
+Use the [enqueue functions](/docs/sql-add-job), the
+[administrative functions](/docs/admin-functions), and the documented
+[`jobs` view](/docs/jobs-view). Documented connection settings such as
+`SET graphile_worker.use_notify = on` configure the producer session and are
+supported.
 
 :::warning
 
-Do not use the various tables (`_private_jobs`, `_private_job_queues`,
-`_private_known_crontabs`, `_private_tasks`, `migrations`) directly. There are a
-few reasons for this:
+Do not access internal tables (`_private_jobs`, `_private_job_queues`,
+`_private_known_crontabs`, `_private_tasks`, `migrations`) directly from
+application code or scripts.
 
 1. The various tables may change in a minor version, breaking your assumptions
    (see, for example, the v0.13 ➡️ v0.14 or v0.15 ➡️ v0.16 big shifts)
@@ -46,13 +54,8 @@ schema in which you can store additional details.
 1. Create your own function to add jobs that delegates to
    `graphile_worker.add_job(...)` under the hood
 2. In your function, insert details of the job into your own "shadow" table
-3. If you want, add a reference from your "shadow" table to the
-   `graphile_worker._private_jobs` table but be sure to add `ON DELETE CASCADE`
-   (to delete the row) or `ON DELETE SET NULL` (to nullify the job id column).
-   Note that doing this has performance overhead for the queue, so you should be
-   very certain that you need it before doing it. Also this is a private table
-   so its schema is likely to change, but you're only referencing the primary
-   key here so it should be fine.
+3. Store the returned job ID as application data if needed. Do not create a
+   foreign key to a Worker table.
 4. Optionally, add the id of this "shadow" record into the job payload (before
    calling `graphile_worker.add_job(...)`); then you can update this "shadow"
    row from your task code. This is particularly useful to keep the end user
@@ -61,24 +64,11 @@ schema in which you can store additional details.
 
 ## Using a PostgreSQL user with restricted rights
 
-Graphile Worker expects to execute as the database owner (not superuser) role.
-If you want to use a PostgreSQL user with limited permissions instead, you will
-need to make some adjustments.
+Graphile Worker expects to run as the database owner (not superuser) role,
+including when running its migrations. Running Graphile Worker as another role
+is possible but unsupported, and means that you must take extra care when
+upgrading between versions, even patch releases.
 
-For example, if you want to create the `graphile_worker` schema yourself then
-you can follow the technique described in
-[issue #132](https://github.com/graphile/worker/issues/132) to avoid errors
-about the worker role missing the privileges required to create the
-`graphile_worker` schema. Worker determines whether to create the schema or not
-based on whether or not the migrations table in the schema exists, so by
-creating the migrations table in addition to the `graphile_worker` schema Worker
-should be able to move on to the next step without raising an error.
-
-```sql
-create schema graphile_worker;
-create table graphile_worker.migrations (
-  id int primary key,
-  ts timestamptz default now() not null,
-  breaking bool default false not null
-);
-```
+For application roles with limited permissions, create a `SECURITY DEFINER`
+wrapper in your own schema and grant access to that wrapper. See the
+[SQL example and upgrade guidance](/docs/sql-add-job#giving-application-roles-access).

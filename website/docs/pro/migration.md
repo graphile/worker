@@ -40,53 +40,9 @@ Worker Pro). This must be done before you migrate otherwise you risk receiving
 division by zero migration errors (these errors are convenient for assertions in
 the migrations).
 
-For Graphile Worker before (excluding) v0.16.0 this will look something like:
-
-```sql
-begin;
-update graphile_worker.jobs
-set locked_at = null, locked_by = null
-where locked_by is not null and locked_by not in (
-  select worker_id from graphile_worker._private_pro_workers
-);
-update graphile_worker.job_queues
-set locked_at = null, locked_by = null
-where locked_by is not null and locked_by not in (
-  select worker_id from graphile_worker._private_pro_workers
-);
-commit;
-```
-
-For Graphile Worker v0.16.x it would be:
-
-```sql
-begin;
-update graphile_worker._private_jobs as jobs
-set locked_at = null, locked_by = null
-where locked_by is not null and locked_by not in (
-  select worker_id from graphile_worker._private_pro_workers
-);
-update graphile_worker._private_job_queues as job_queues
-set locked_at = null, locked_by = null
-where locked_by is not null and locked_by not in (
-  select worker_id from graphile_worker._private_pro_workers
-);
-commit;
-```
-
-For Graphile Worker v0.17.x+ it would be:
-
-```sql
-begin;
-update graphile_worker._private_jobs as jobs
-set locked_at = null, locked_by = null
-where locked_by is not null and locked_by not in (
-  select pool_id from graphile_worker._private_pro_pools
-);
-update graphile_worker._private_job_queues as job_queues
-set locked_at = null, locked_by = null
-where locked_by is not null and locked_by not in (
-  select pool_id from graphile_worker._private_pro_pools
-);
-commit;
-```
+On versions that provide `force_unlock_workers`, use the documented
+[force-unlock API](/docs/admin-functions#force-unlock-workers) with the lock
+owner IDs of workers you have confirmed have exited (pool IDs from v0.17
+onward). If you cannot establish which processes own the locks, allow Worker to
+recover stale locks through its normal cleanup before upgrading. Use the same
+recovery path on older versions that lack the force-unlock API.

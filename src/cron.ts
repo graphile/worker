@@ -111,6 +111,7 @@ function makeJobForItem(
     jobKey: item.options.jobKey,
     jobKeyMode: item.options.jobKeyMode,
     priority: item.options.priority,
+    notify: item.options.notify,
   };
 }
 
@@ -143,6 +144,7 @@ async function scheduleCronJobs(
           ((json->'job')->>'queueName')::text as queue_name,
           ((json->'job')->>'runAt')::timestamptz as run_at,
           ((json->'job')->>'maxAttempts')::smallint as max_attempts,
+          ((json->'job')->>'notify')::boolean as notify,
           ((json->'job')->>'priority')::smallint as priority,
           ((json->'job')->>'jobKey')::text as job_key,
           ((json->'job')->>'jobKeyMode')::text as job_key_mode
@@ -170,7 +172,8 @@ async function scheduleCronJobs(
           specs.job_key,
           specs.priority,
           null, -- flags
-          specs.job_key_mode
+          specs.job_key_mode,
+          specs.notify
         )
       from specs
       inner join locks on (locks.identifier = specs.identifier)

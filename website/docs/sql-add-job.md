@@ -12,7 +12,7 @@ or by calling SQL from your application code. You do this using the
 ## `graphile_worker.add_job()`
 
 NOTE: the [`addJob`](./library/add-job.md) JavaScript method simply defers to
-this underlying `add_job` SQL function.
+the `add_job` SQL function.
 
 `add_job` accepts the following parameters (in this order):
 
@@ -52,6 +52,16 @@ this underlying `add_job` SQL function.
   - `unsafe_dedupe` &mdash; only inserts the job if no existing job (whether or
     not it is locked or has failed permanently) with matching key is found; does
     not update the existing job.
+- `notify` &mdash; pass `true` to wake idle workers on commit, e.g.
+  `SELECT graphile_worker.add_job('send_email', notify => true);`. Omit this
+  argument or pass `NULL` to use the connection's `graphile_worker.use_notify`
+  setting. Notifications are off when the setting is unset. Pass `false` to
+  disable notifications for this call.
+
+To enable notifications by default for a producer connection, run
+`SET graphile_worker.use_notify = on` on that connection. Individual calls can
+still override the default. Use `off` for an explicit polling default. Resetting
+the setting to an empty value has the same effect as leaving it unset.
 
 Typically you&apos;ll want to set the `identifier` and `payload`:
 
@@ -92,15 +102,61 @@ SELECT graphile_worker.add_job(
 
 :::
 
-:::note
+### Giving application roles access
 
-`graphile_worker.add_job(...)` requires database owner privileges to execute. To
-allow lower-privileged users to call it, wrap it inside a PostgreSQL function
-marked as `SECURITY DEFINER` so that it will run with the same privileges as the
-more powerful user that defined it. (Be sure that this function performs any
-access checks that are necessary.)
+Do not grant application roles privileges on the `graphile_worker` schema or its
+objects. Create a `SECURITY DEFINER` function in your own schema and grant
+callers permission to execute that function. Its owner must be able to call the
+Worker API. Expose only the operation the caller needs, and perform any required
+authorization checks inside the function.
 
-:::
+For example, suppose only the `catalog_operator` role should be able to queue a
+catalog refresh. In a trusted application schema named `app`, create the wrapper
+and set its permissions in the same transaction:
+
+```sql
+BEGIN;
+CREATE FUNCTION app.request_catalog_refresh() RETURNS bigint
+LANGUAGE sql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp
+AS $$
+  SELECT (graphile_worker.add_job('refresh_catalog')).id
+$$;
+REVOKE ALL ON FUNCTION app.request_catalog_refresh() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.request_catalog_refresh() TO catalog_operator;
+COMMIT;
+```
+
+The caller also needs `USAGE` on the application schema. The wrapper fixes the
+task identifier, qualifies the Worker function, and returns a plain job ID.
+
+### Writing wrappers that survive upgrades
+
+Use a quoted function body (`AS $$ ... $$`) when wrapping `add_job` or
+`add_jobs`, as in the example above.
+
+For `LANGUAGE sql` wrappers, avoid the two forms below. In each, the body starts
+with `RETURN` or `BEGIN ATOMIC` outside any quotes. PostgreSQL records a
+dependency on the Worker function that can block an upgrade. (For clarity: in
+PL/pgSQL, you can use `RETURN` and `RETURN NEW` as usual.)
+
+```sql
+CREATE FUNCTION app.DO_NOT_USE_request_catalog_refresh() RETURNS bigint
+LANGUAGE sql
+-- Avoid: will break on upgrade
+RETURN (graphile_worker.add_job('refresh_catalog')).id;
+
+CREATE FUNCTION app.DO_NOT_USE_request_catalog_refresh() RETURNS bigint
+LANGUAGE sql
+-- Avoid: will break on upgrade
+BEGIN ATOMIC
+  SELECT (graphile_worker.add_job('refresh_catalog')).id;
+END;
+```
+
+If your wrapper uses either form, switch to a quoted body (`AS $$...$$` - see
+above) with `CREATE OR REPLACE FUNCTION` before upgrading. Keep its signature,
+security mode, and function settings.
 
 ### Example: simple trigger
 
@@ -175,6 +231,23 @@ function. It accepts the following options:
 - `specs` - an array of `graphile_worker.job_spec` objects
 - `job_key_preserve_run_at` - an optional boolean detailing if the `run_at`
   should be preserved when the same `job_key` is seen again
+- `notify` - pass `notify => true` to send one notification with the full number
+  of submitted specs for a nonempty batch. Omit it or pass `NULL` to use the
+  connection's `graphile_worker.use_notify` setting.
+
+To wake idle workers for a batch, pass only the specs and `notify => true`:
+
+```sql
+SELECT * FROM graphile_worker.add_jobs(
+  ARRAY(
+    SELECT json_populate_recordset(NULL::graphile_worker.job_spec, '[
+      {"identifier": "send_email", "payload": {"to": "someone@example.com"}},
+      {"identifier": "send_email", "payload": {"to": "anyone@example.com"}}
+    ]')
+  ),
+  notify => true
+);
+```
 
 The `job_spec` object has the following properties, all of which correspond with
 the `add_job` option of the same name above.
