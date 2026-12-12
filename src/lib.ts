@@ -584,7 +584,10 @@ const CONNECTION_LOST_RETRY_OPTIONS: Omit<
 
 /** Returns options for an error that should be retried, or undefined. */
 export function getRetryOptionsForError(
-  e: { code?: string; syscall?: string; message?: unknown } | null | undefined,
+  e:
+    | { code?: unknown; syscall?: unknown; message?: unknown }
+    | null
+    | undefined,
 ): Omit<RetryOptions, "maxAttempts" | "multiplier"> | undefined {
   if (e == null) {
     return undefined;
@@ -663,7 +666,9 @@ export function makeEnhancedWithPgClient(
 export const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-export function coerceError(err: unknown): Error & { code?: unknown } {
+export function coerceError(
+  err: unknown,
+): Error & { code?: unknown; syscall?: unknown } {
   if (err instanceof Error) {
     return err;
   } else {
