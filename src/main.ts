@@ -444,12 +444,10 @@ export function runTaskListInternal(
 
     //----------------------------------------
 
-    let errorHandled = false;
     function onErrorReleaseClientAndTryAgain(e: Error) {
-      if (errorHandled) {
+      if (isReleased) {
         return;
       }
-      errorHandled = true;
       try {
         release();
       } catch (e) {
@@ -504,7 +502,13 @@ export function runTaskListInternal(
       }
     }
 
+    let isReleased = false;
     async function release() {
+      if (isReleased) {
+        return;
+      }
+      isReleased = true;
+
       // No need to call changeListener.release() because the client errored
       changeListener = null;
       client.removeListener("notification", handleNotification);
