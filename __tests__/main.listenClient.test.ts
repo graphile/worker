@@ -6,7 +6,6 @@ import deferred from "../src/deferred.ts";
 import { run } from "../src/index.ts";
 import type { WorkerSharedOptions } from "../src/interfaces.ts";
 import {
-  databaseDetails,
   ESCAPED_GRAPHILE_WORKER_SCHEMA,
   reset,
   sleep,
