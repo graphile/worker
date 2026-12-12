@@ -40,6 +40,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - run: corepack enable
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v7
         with:
@@ -54,6 +55,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - run: corepack enable
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
@@ -82,6 +84,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - run: corepack enable
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
@@ -110,6 +113,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - run: corepack enable
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:
@@ -141,6 +145,7 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+      - run: corepack enable
       - name: Use Node.js
         uses: actions/setup-node@v7
         with:

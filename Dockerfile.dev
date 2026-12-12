@@ -1,4 +1,4 @@
-FROM node:18-alpine
+FROM node:24-alpine
 RUN apk add --no-cache bash
 RUN apk add --no-cache postgresql-client
 
@@ -7,8 +7,9 @@ CMD ["watch"]
 
 WORKDIR /app
 
-COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile && yarn cache clean
+COPY package.json yarn.lock .yarnrc.yml ./
+RUN corepack enable
+RUN yarn install --immutable && yarn cache clean
 
 COPY ./__tests__ ./__tests__
 COPY ./sql ./sql
