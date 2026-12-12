@@ -1255,7 +1255,7 @@ export function _runTaskList(
         return jobs[0];
       };
 
-  const { release: releaseCompleteJob, fn: completeJob } = (
+  const { release: releaseCompleteJob, fn: completeJob }: Batcher<DbJob> =
     completeJobBatchDelay >= 0
       ? batch(
           "completeJobs",
@@ -1297,10 +1297,9 @@ export function _runTaskList(
             workerPool,
             [job],
           ),
-        )
-  ) as Batcher<DbJob>;
+        );
 
-  const { release: releaseFailJob, fn: failJob } = (
+  const { release: releaseFailJob, fn: failJob }: Batcher<FailJobSpec> =
     failJobBatchDelay >= 0
       ? batch(
           "failJobs",
@@ -1342,8 +1341,7 @@ export function _runTaskList(
             workerPool,
             [spec],
           ),
-        )
-  ) as Batcher<FailJobSpec>;
+        );
 
   const createNewWorkerInPool = () => {
     const worker = makeNewWorker(workerShared, {
