@@ -17,6 +17,14 @@ runner.events.on("job:success", ({ worker, job }) => {
 });
 ```
 
+To measure local queue batch sizes, count the jobs returned by each fetch:
+
+```js
+runner.events.on("localQueue:getJobs:complete", ({ jobs }) => {
+  console.log("Jobs fetched in this batch:", jobs.length);
+});
+```
+
 ### Example: using `EventEmitter`
 
 ```js
@@ -48,27 +56,6 @@ const preset = {
 
 export default preset;
 ```
-
-## Local queue events
-
-Use `localQueue:getJobs:complete` to measure batch sizes. Each event carries the
-jobs returned by one successful fetch, including an empty array when the pool
-found no jobs.
-
-```js
-runner.events.on("localQueue:getJobs:complete", ({ jobs }) => {
-  console.log("Jobs fetched in this batch:", jobs.length);
-});
-```
-
-- `localQueue:init` and `localQueue:setMode` report queue creation and state
-  changes. The latter includes `oldMode` and `newMode`.
-- `localQueue:returnJobs` includes the unclaimed `jobs` the pool is about to
-  return. This can happen when a batch's TTL expires or the pool shuts down.
-- `localQueue:refetchDelay:start` includes the fetched `jobCount`, the chosen
-  `delayMs`, and the `abortThreshold`. Watch `localQueue:refetchDelay:abort` and
-  `localQueue:refetchDelay:expired` to distinguish delays cut short by incoming
-  work from those that ran for their full duration.
 
 ## Definitions:
 
@@ -116,6 +103,57 @@ export type WorkerEvents = TypedEventEmitter<{
    * When a worker pool graceful shutdown throws an error
    */
   "pool:gracefulShutdown:error": { pool: WorkerPool; error: any };
+
+  /** When a local queue is created */
+  "localQueue:init": { ctx: WorkerPluginContext; localQueue: LocalQueue };
+
+  /** When the local queue changes mode */
+  "localQueue:setMode": {
+    ctx: WorkerPluginContext;
+    localQueue: LocalQueue;
+    oldMode: LocalQueueMode;
+    newMode: Exclude<LocalQueueMode, typeof LocalQueueModes.STARTING>;
+  };
+
+  /** When a fetch returns too few jobs and the pool starts a refetch delay */
+  "localQueue:refetchDelay:start": {
+    ctx: WorkerPluginContext;
+    localQueue: LocalQueue;
+    jobCount: number;
+    threshold: number;
+    /** The delay chosen for this fetch, in milliseconds */
+    delayMs: number;
+    /** The announced job count needed to end the delay early */
+    abortThreshold: number;
+  };
+
+  /** When the announced job count reaches the threshold and ends the delay early */
+  "localQueue:refetchDelay:abort": {
+    ctx: WorkerPluginContext;
+    localQueue: LocalQueue;
+    count: number;
+    abortThreshold: number;
+  };
+
+  /** When the refetch delay runs for its full duration */
+  "localQueue:refetchDelay:expired": {
+    ctx: WorkerPluginContext;
+    localQueue: LocalQueue;
+  };
+
+  /** When a fetch succeeds. The jobs array is empty if no jobs were available. */
+  "localQueue:getJobs:complete": {
+    ctx: WorkerPluginContext;
+    localQueue: LocalQueue;
+    jobs: Job[];
+  };
+
+  /** When the pool is about to return unclaimed jobs after TTL expiry or shutdown */
+  "localQueue:returnJobs": {
+    ctx: WorkerPluginContext;
+    localQueue: LocalQueue;
+    jobs: Job[];
+  };
 
   /**
    * When a worker is created
