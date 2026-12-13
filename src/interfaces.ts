@@ -928,6 +928,25 @@ interface TypedEventEmitter<
   ): boolean;
 }
 
+export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
+
+// The options available before we connect to the database
+export interface WorkerPluginBaseContext {
+  version: string;
+  resolvedPreset: ResolvedWorkerPreset;
+  workerSchema: string;
+  escapedWorkerSchema: string;
+  events: WorkerEvents;
+  logger: Logger;
+}
+// Once we've connected to the DB, we know more
+export interface WorkerPluginContext extends WorkerPluginBaseContext {
+  hooks: AsyncHooks<GraphileConfig.WorkerHooks>;
+  middleware: Middleware<GraphileConfig.WorkerMiddleware>;
+  maxMigrationNumber: number;
+  breakingMigrationNumbers: number[];
+}
+
 /**
  * These are the events that a worker instance supports.
  */
@@ -1041,7 +1060,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * When a worker pool graceful shutdown throws an error
+   * When a worker pool finishes a graceful shutdown
    */
   "pool:gracefulShutdown:complete": {
     ctx: WorkerPluginContext;
@@ -1073,7 +1092,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * When a worker pool forceful shutdown throws an error
+   * When a worker pool finishes a forceful shutdown
    */
   "pool:forcefulShutdown:complete": {
     ctx: WorkerPluginContext;
@@ -1088,7 +1107,7 @@ export type WorkerEventMap = {
   "localQueue:init": { ctx: WorkerPluginContext; localQueue: LocalQueue };
 
   /**
-   * When a local queue enters 'polling' mode
+   * When a local queue changes mode
    */
   "localQueue:setMode": {
     ctx: WorkerPluginContext;
@@ -1136,7 +1155,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * The refetchDelay terminated normally.
+   * When a local queue fetch succeeds, including when it returns no jobs
    */
   "localQueue:getJobs:complete": {
     ctx: WorkerPluginContext;
@@ -1145,7 +1164,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * The refetchDelay terminated normally.
+   * When a local queue is about to return unclaimed jobs to the database
    */
   "localQueue:returnJobs": {
     ctx: WorkerPluginContext;
@@ -1178,7 +1197,7 @@ export type WorkerEventMap = {
   "worker:getJob:start": { ctx: WorkerPluginContext; worker: Worker };
 
   /**
-   * When a worker calls get_job but there are no available jobs
+   * When a worker encounters an error fetching its next job
    */
   "worker:getJob:error": {
     ctx: WorkerPluginContext;
@@ -1366,8 +1385,6 @@ export type WorkerEventMap = {
   stop: { ctx: WorkerPluginContext };
 };
 
-export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
-
 export type GlobalEventMap = {
   /**
    * When the runner is terminated by a signal
@@ -1407,22 +1424,6 @@ export interface FileDetails {
 
 export type Writeable<T> = { -readonly [P in keyof T]: T[P] };
 
-// The options available before we connect to the database
-export interface WorkerPluginBaseContext {
-  version: string;
-  resolvedPreset: ResolvedWorkerPreset;
-  workerSchema: string;
-  escapedWorkerSchema: string;
-  events: WorkerEvents;
-  logger: Logger;
-}
-// Once we've connected to the DB, we know more
-export interface WorkerPluginContext extends WorkerPluginBaseContext {
-  hooks: AsyncHooks<GraphileConfig.WorkerHooks>;
-  middleware: Middleware<GraphileConfig.WorkerMiddleware>;
-  maxMigrationNumber: number;
-  breakingMigrationNumbers: number[];
-}
 export type GetJobFunction = (
   workerId: string,
   flagsToSkip: string[] | null,
