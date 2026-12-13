@@ -911,6 +911,23 @@ interface TypedEventEmitter<
 
 export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
 
+// The options available before we connect to the database
+export interface WorkerPluginBaseContext {
+  version: string;
+  resolvedPreset: ResolvedWorkerPreset;
+  workerSchema: string;
+  escapedWorkerSchema: string;
+  events: WorkerEvents;
+  logger: Logger;
+}
+// Once we've connected to the DB, we know more
+export interface WorkerPluginContext extends WorkerPluginBaseContext {
+  hooks: AsyncHooks<GraphileConfig.WorkerHooks>;
+  middleware: Middleware<GraphileConfig.WorkerMiddleware>;
+  maxMigrationNumber: number;
+  breakingMigrationNumbers: number[];
+}
+
 /**
  * These are the events that a worker instance supports.
  */
@@ -1388,22 +1405,6 @@ export interface FileDetails {
 
 export type Writeable<T> = { -readonly [P in keyof T]: T[P] };
 
-// The options available before we connect to the database
-export interface WorkerPluginBaseContext {
-  version: string;
-  resolvedPreset: ResolvedWorkerPreset;
-  workerSchema: string;
-  escapedWorkerSchema: string;
-  events: WorkerEvents;
-  logger: Logger;
-}
-// Once we've connected to the DB, we know more
-export interface WorkerPluginContext extends WorkerPluginBaseContext {
-  hooks: AsyncHooks<GraphileConfig.WorkerHooks>;
-  middleware: Middleware<GraphileConfig.WorkerMiddleware>;
-  maxMigrationNumber: number;
-  breakingMigrationNumbers: number[];
-}
 export type GetJobFunction = (
   workerId: string,
   flagsToSkip: string[] | null,

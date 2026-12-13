@@ -59,13 +59,32 @@ export default preset;
 
 ## Definitions
 
-Every event on `runner.events` carries `ctx`, the worker plugin context.
-`WorkerEventMap` gives the payload type for each event name.
+Every event on `runner.events` carries a `WorkerPluginContext` in its `ctx`
+property. For example, a listener can use `ctx.logger` to log through Worker and
+`ctx.resolvedPreset` to read its configuration. `WorkerEventMap` gives the
+payload type for each event name.
 
-<!-- Copy WorkerEventMap and WorkerEvents from src/interfaces.ts when updating this block. -->
+<!-- Copy the declarations from WorkerEvents through WorkerEventMap in src/interfaces.ts when updating this block. -->
 
 ```ts
 export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
+
+// The options available before we connect to the database
+export interface WorkerPluginBaseContext {
+  version: string;
+  resolvedPreset: ResolvedWorkerPreset;
+  workerSchema: string;
+  escapedWorkerSchema: string;
+  events: WorkerEvents;
+  logger: Logger;
+}
+// Once we've connected to the DB, we know more
+export interface WorkerPluginContext extends WorkerPluginBaseContext {
+  hooks: AsyncHooks<GraphileConfig.WorkerHooks>;
+  middleware: Middleware<GraphileConfig.WorkerMiddleware>;
+  maxMigrationNumber: number;
+  breakingMigrationNumbers: number[];
+}
 
 /**
  * These are the events that a worker instance supports.
