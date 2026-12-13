@@ -197,37 +197,46 @@ function buildRunner(input: {
     }
   };
 
-  const wp = workerPool.promise
-    .then(
-      () => (running ? stop("worker pool exited cleanly", true) : void 0),
-      (e) => (running ? stop(`worker pool exited with error: ${e}`) : void 0),
-    )
-    .catch(noop);
-  const cp = cron.promise
-    .then(
-      () => (running ? stop("cron exited cleanly", true) : void 0),
-      (e) => (running ? stop(`cron exited with error: ${e}`) : void 0),
-    )
-    .catch(noop);
+  const logShutdownError = (error: unknown) => {
+    try {
+      logger.error(`Error occurred during shutdown: ${error}`, { error });
+    } catch {
+      // noop
+    }
+  };
 
-  const promise = Promise.all([cp, wp]).then(
-    () => {
-      /* noop */
-    },
-    async (error) => {
-      if (running) {
-        logger.error(`Stopping worker due to an error: ${error}`, { error });
-        await stop(String(error));
-      } else {
-        logger.error(
-          `Error occurred, but worker is already stopping: ${error}`,
-          { error },
-        );
-      }
-      return Promise.reject(error);
-    },
-  );
+  const subtaskStopHandler = (subtask: string) =>
+    [
+      () => {
+        if (running) {
+          return stop(`${subtask} exited cleanly`, true).catch(
+            logShutdownError,
+          );
+        }
+      },
+      async (e: unknown) => {
+        if (running) {
+          await stop(`${subtask} exited with error: ${e}`).catch(
+            logShutdownError,
+          );
+        }
+        throw e;
+      },
+    ] as const;
 
+  const [poolStopped, poolFailed] = subtaskStopHandler("worker pool");
+  const wp = workerPool.promise.then(poolStopped, poolFailed);
+
+  const [cronStopped, cronFailed] = subtaskStopHandler("cron");
+  const cp = cron.promise.then(cronStopped, cronFailed);
+
+  const promise = Promise.allSettled([cp, wp]).then(([cpr, wpr]) => {
+    if (cpr.status === "rejected") {
+      throw cpr.reason;
+    } else if (wpr.status === "rejected") {
+      throw wpr.reason;
+    }
+  });
   return {
     // It's fine - the user told us to exit
     stop: (reason) => stop(reason ?? null, true),
