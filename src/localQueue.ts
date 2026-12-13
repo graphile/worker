@@ -94,15 +94,15 @@ const { STARTING, POLLING, WAITING, TTL_EXPIRED, RELEASED } = LocalQueueModes;
  * If no cached jobs remain, then the local queue enters POLLING mode,
  * triggering a fetch.
  *
- * If cached jobs remain (even if there's just one, even if it has been 30
+ * If cached jobs remain (even if there's just one, even if it has been a few
  * minutes since the last fetch) then the local queue continues to wait for
  * a worker to claim the remaining jobs. Once no jobs remain, the local queue
  * reverts to POLLING mode, triggering a fetch.
  *
  * In WAITING mode, "new job" announcements do not trigger a mode change.
  *
- * The local queue can be in WAITING mode for at most `getJobBatchTime`
- * milliseconds (default: 30 minutes), after which all unclaimed jobs are
+ * The local queue can be in WAITING mode for at most `localQueue.ttl`
+ * milliseconds (default: 5 minutes), after which all unclaimed jobs are
  * returned to the pool and the local queue enters TTL_EXPIRED mode.
  *
  * ## TTL_EXPIRED mode

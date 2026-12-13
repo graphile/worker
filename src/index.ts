@@ -276,6 +276,9 @@ declare global {
        * [forbidden flags](https://worker.graphile.org/docs/forbidden-flags)
        * array fetches directly from the database, even if the array is empty.
        *
+       * See the [local queue guide](https://worker.graphile.org/docs/local-queue)
+       * for help choosing a batch size and measuring its effect.
+       *
        * [^1]: Jobs are locked when they enter the local queue so no other
        * Worker instance can grab them, but this means even jobs that aren't
        * being worked may be locked.
@@ -287,7 +290,9 @@ declare global {
          * Set this to a positive integer to enable the local queue. The pool
          * fetches and locks up to this many jobs at once and hands them to
          * workers as they become available. Set it to `-1` to disable the
-         * local queue.
+         * local queue. Worker logs a warning if the batch size is positive
+         * and smaller than the pool's concurrency, since a single fetch
+         * cannot supply all workers when the pool is idle.
          *
          * This setting can help reduce the load on your database from looking
          * for jobs, but is only really effective when there are often many jobs
@@ -310,8 +315,11 @@ declare global {
         size: number;
 
         /**
-         * How long (in milliseconds) should jobs sit in the local queue before
-         * they are returned to the database? Defaults to 5 minutes.
+         * How long a batch can wait in the local queue, in milliseconds.
+         * When the TTL expires, the pool releases the unclaimed jobs so
+         * other pools can fetch them. It waits for a worker to request
+         * another job from the local queue before fetching again.
+         * Defaults to 5 minutes.
          *
          * @defaultValue `300000`
          */
