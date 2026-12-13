@@ -14,7 +14,7 @@ test("runner.promise rejects when the worker pool exits with an error", () =>
       const { worker } = created.lastEvent!;
       // Trigger an error by closing a worker directly
       await worker.release();
-      await expect(worker.promise).rejects.toThrow(
+      await expect(runner.promise).rejects.toThrow(
         `Worker ${worker.workerId} exited unexpectedly`,
       );
     } finally {
