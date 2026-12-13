@@ -54,7 +54,7 @@ database load:
 - **Crashes leave more jobs locked.** If a worker doesn't exit gracefully (e.g.
   it crashes or is killed), jobs in its local queue stay locked until a
   [recovery sweep](/docs/error-handling#instantaneous-exit) finds their locks
-  are over four hours old. Graphile Worker Pro can recover these sooner.
+  are over four hours old. Graphile Worker Pro can help recover these sooner.
 
 If your tasks are slow (tens of seconds or more), your throughput is low, or you
 need high priority jobs to start as soon as possible, use a small `size` or
