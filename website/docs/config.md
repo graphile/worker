@@ -377,9 +377,10 @@ idle pool otherwise waits for its next scheduled poll or a new job notification.
 Type: `number | undefined`  
 Default value: `0`
 
-A fetch starts the delay when it returns this many jobs or fewer and the batch
-is smaller than `localQueue.size`. With the default of `0`, only an empty fetch
-starts the delay.
+Set this below `localQueue.size`. A partial batch starts the delay when it
+contains this many jobs or fewer. With the default of `0`, only an empty fetch
+starts the delay. A full batch always skips the delay, so raising the threshold
+above `size - 1` has no effect.
 
 ##### worker.localQueue.refetchDelay.maxAbortThreshold
 
