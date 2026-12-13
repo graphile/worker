@@ -1022,7 +1022,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * When a worker pool graceful shutdown throws an error
+   * When a worker pool finishes a graceful shutdown
    */
   "pool:gracefulShutdown:complete": {
     ctx: WorkerPluginContext;
@@ -1054,7 +1054,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * When a worker pool forceful shutdown throws an error
+   * When a worker pool finishes a forceful shutdown
    */
   "pool:forcefulShutdown:complete": {
     ctx: WorkerPluginContext;
@@ -1069,7 +1069,7 @@ export type WorkerEventMap = {
   "localQueue:init": { ctx: WorkerPluginContext; localQueue: LocalQueue };
 
   /**
-   * When a local queue enters 'polling' mode
+   * When a local queue changes mode
    */
   "localQueue:setMode": {
     ctx: WorkerPluginContext;
@@ -1117,7 +1117,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * The refetchDelay terminated normally.
+   * When a local queue fetch succeeds, including when it returns no jobs
    */
   "localQueue:getJobs:complete": {
     ctx: WorkerPluginContext;
@@ -1126,7 +1126,7 @@ export type WorkerEventMap = {
   };
 
   /**
-   * The refetchDelay terminated normally.
+   * When a local queue is about to return unclaimed jobs to the database
    */
   "localQueue:returnJobs": {
     ctx: WorkerPluginContext;
@@ -1159,7 +1159,7 @@ export type WorkerEventMap = {
   "worker:getJob:start": { ctx: WorkerPluginContext; worker: Worker };
 
   /**
-   * When a worker calls get_job but there are no available jobs
+   * When a worker encounters an error fetching its next job
    */
   "worker:getJob:error": {
     ctx: WorkerPluginContext;
