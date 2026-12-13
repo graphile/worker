@@ -689,7 +689,21 @@ export function coerceError(
       typeof err === "object" && err !== null && "message" in err
         ? String(err.message)
         : "An error occurred";
-    return new Error(message, { cause: err });
+    const error: Error & { code?: unknown; syscall?: unknown } = new Error(
+      message,
+      { cause: err },
+    );
+    // Keep what getRetryOptionsForError() needs; e.g. a `net` error from
+    // another realm (such as Jest's VM modules) isn't `instanceof Error`.
+    if (typeof err === "object" && err !== null) {
+      if ("code" in err) {
+        error.code = err.code;
+      }
+      if ("syscall" in err) {
+        error.syscall = err.syscall;
+      }
+    }
+    return error;
   }
 }
 
