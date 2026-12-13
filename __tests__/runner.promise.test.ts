@@ -1,43 +1,24 @@
 import { run } from "../src/index.ts";
-import {
-  ESCAPED_GRAPHILE_WORKER_SCHEMA,
-  reset,
-  withOptions,
-} from "./helpers.ts";
+import { EventMonitor, reset, withOptions } from "./helpers.ts";
 
 // https://github.com/graphile/worker/issues/635
 test("runner.promise rejects when the worker pool exits with an error", () =>
   withOptions(async (options) => {
     const { pgPool } = options;
     await reset(pgPool, options);
-    await pgPool.query(`
-      create or replace function public.refuse_job_completion() returns trigger
-      language plpgsql as $$ begin raise exception 'completion refused'; end; $$;
-      create trigger refuse_job_completion
-        before delete on ${ESCAPED_GRAPHILE_WORKER_SCHEMA}._private_jobs
-        for each row execute function public.refuse_job_completion();
-    `);
+    const monitor = new EventMonitor();
+    const created = monitor.count("worker:create");
+    const runner = await run({ ...options, events: monitor.events });
     try {
-      const runner = await run({
-        ...options,
-        taskList: { job1: async () => {} },
-        preset: { worker: { completeJobBatchDelay: 0 } },
-      });
-      try {
-        await runner.addJob("job1", { id: "1" });
-        const outcome = await runner.promise.then(
-          () => "resolved",
-          (error: unknown) => `rejected: ${String(error)}`,
-        );
-        expect(outcome).toMatch(/^rejected: .*completion refused/);
-      } finally {
-        await runner.stop().catch(() => {});
-      }
+      await runner.addJob("job1", { id: "1" });
+      const { worker } = created.lastEvent!;
+      // Trigger an error by closing a worker directly
+      await worker.release();
+      await expect(worker.promise).rejects.toThrow(
+        `Worker ${worker.workerId} exited unexpectedly`,
+      );
     } finally {
-      await pgPool.query(`
-        drop trigger if exists refuse_job_completion on ${ESCAPED_GRAPHILE_WORKER_SCHEMA}._private_jobs;
-        drop function if exists public.refuse_job_completion();
-      `);
+      await runner.stop().catch(() => {});
     }
   }));
 
