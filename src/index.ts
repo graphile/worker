@@ -135,8 +135,11 @@ declare global {
       maxPoolSize?: number;
 
       /**
+       * How long an idle worker or pool waits between polls for jobs, in
+       * milliseconds. New job notifications can wake it sooner.
        *
-       * @defaultValue `2000` */
+       * @defaultValue `2000`
+       */
       pollInterval?: number;
 
       /**
@@ -269,6 +272,10 @@ declare global {
        * instance sits idle), and newly added high priority jobs will not be
        * detected until the local queue is exhausted and triggers a re-fetch.
        *
+       * In library mode, a worker that supplies a
+       * [forbidden flags](https://worker.graphile.org/docs/forbidden-flags)
+       * array fetches directly from the database, even if the array is empty.
+       *
        * [^1]: Jobs are locked when they enter the local queue so no other
        * Worker instance can grab them, but this means even jobs that aren't
        * being worked may be locked.
@@ -277,12 +284,10 @@ declare global {
        */
       localQueue?: {
         /**
-         * To enable processing jobs in batches, set this to an integer larger
-         * than 1. This will result in jobs being fetched by the pool rather than
-         * the worker, the pool will fetch (and lock!) `localQueue.size` jobs up
-         * front, and each time a worker requests a job it will be served from
-         * this list until the list is exhausted, at which point a new set of
-         * jobs will be fetched (and locked).
+         * Set this to a positive integer to enable the local queue. The pool
+         * fetches and locks up to this many jobs at once and hands them to
+         * workers as they become available. Set it to `-1` to disable the
+         * local queue.
          *
          * This setting can help reduce the load on your database from looking
          * for jobs, but is only really effective when there are often many jobs
@@ -325,51 +330,37 @@ declare global {
          */
         refetchDelay?: {
           /**
-           * How long in milliseconds to wait, on average, before asking for
-           * more jobs when a previous fetch results in insufficient jobs to
-           * fill the local queue. (Causes the local queue to (mostly) ignore
-           * "new job" notifications.)
+           * How long to delay fetch requests after a fetch returns too few
+           * jobs. Each pool picks a delay between 0.5 and 1.5 times
+           * `durationMs` to spread requests out. Configure this value in
+           * milliseconds, up to `worker.pollInterval`.
            *
-           * When new jobs are coming in but the workers are mostly idle, you
-           * can expect on average `(1000/durationMs) * INSTANCE_COUNT` "get jobs"
-           * queries per second to be issued to your database. Increasing this
-           * decreases database load at the cost of increased latency when there
-           * are insufficient jobs in the database to keep the local queue full.
+           * When the delay expires, a pool with a pending fetch can proceed
+           * immediately. An idle pool otherwise waits for its next scheduled
+           * poll or a new job notification.
            */
           durationMs: number;
 
           /**
-           * How many jobs should a fetch return to trigger the refetchDelay?
-           * Must be less than the local queue size
+           * A fetch starts the delay when it returns this many jobs or fewer
+           * and the batch is smaller than `localQueue.size`. With the default
+           * of `0`, only an empty fetch starts the delay.
            *
            * @defaultValue `0`
            */
           threshold?: number;
 
           /**
-           * How many new jobs can a pool that's in refetch delay be notified
-           * of before it must abort the refetch delay and fetch anyway.
+           * Upper bound on the random number of announced jobs required to
+           * end the delay early. A single notification for a batch of jobs
+           * contributes the entire announced job count.
            *
-           * Note that because you may have many different workers in refetch
-           * delay we take a random number up to this threshold, this means
-           * that different workers will abort refetch delay at different times
-           * which a) helps avoid the thundering herd problem, and b) helps to
-           * reduce the latency of executing a new job when all workers are in
-           * refetch delay.
+           * Each pool picks its own threshold so a burst of jobs can wake
+           * pools at different times. To tune this for your deployment, start
+           * with `localQueue.size` multiplied by the number of Worker
+           * instances and adjust based on database load and job latency.
            *
-           * We don't know the best value for this, it likely will change based
-           * on a large number of factors. If you're not sure what to set it
-           * to, we recommend you start by taking `localQueue.size` and
-           * multiplying it by the number of Graphile Worker instances you're
-           * running (ignoring their `concurrency` settings). Then iterate
-           * based on the behaviors you observe. And report back to us - we'd
-           * love to hear about what works and what doesn't!
-           *
-           * To force the full refetch delay to always apply, set this to
-           * `Infinity` since `Math.random() * Infinity = Infinity` (except in
-           * the case that Math.random() is zero, but that's only got a 1 in
-           * 2^53 chance of happening so you're probably fine, right? Don't
-           * worry, we handle this.)
+           * Set this to `Infinity` to always wait for the full delay.
            *
            * @defaultValue `5 * localQueue.size`
            */
