@@ -230,7 +230,13 @@ function buildRunner(input: {
   const [cronStopped, cronFailed] = subtaskStopHandler("cron");
   const cp = cron.promise.then(cronStopped, cronFailed);
 
-  const promise = Promise.all([cp, wp]).then(noop);
+  const promise = Promise.allSettled([cp, wp]).then(([cpr, wpr]) => {
+    if (cpr.status === "rejected") {
+      throw cpr.reason;
+    } else if (wpr.status === "rejected") {
+      throw wpr.reason;
+    }
+  });
   return {
     // It's fine - the user told us to exit
     stop: (reason) => stop(reason ?? null, true),
