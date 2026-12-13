@@ -156,8 +156,6 @@ Here are the options under the `worker` key as defined by
 
 <!--BEGIN:OPTIONS-->
 
-Options for Graphile Worker
-
 ```ts
 {
   completeJobBatchDelay?: number;
@@ -192,7 +190,8 @@ Options for Graphile Worker
 
 ### worker.completeJobBatchDelay
 
-Type: `number | undefined`
+Type: `number | undefined`  
+Default value: `-1`
 
 The time in milliseconds to wait after a `completeJob` call to see if there are
 any other completeJob calls that can be batched together. A setting of `-1`
@@ -240,7 +239,8 @@ resolved.)
 
 ### worker.failJobBatchDelay
 
-Type: `number | undefined`
+Type: `number | undefined`  
+Default value: `-1`
 
 The time in milliseconds to wait after a `failJob` call to see if there are any
 other failJob calls that can be batched together. A setting of `-1` disables
@@ -307,6 +307,105 @@ be detected until the local queue is exhausted and triggers a re-fetch.
     Jobs are locked when they enter the local queue so no other Worker instance
     can grab them, but this means even jobs that aren't being worked may be
     locked.
+
+#### worker.localQueue.size
+
+Type: `number`  
+Default value: `-1`
+
+To enable processing jobs in batches, set this to an integer larger than 1. This
+will result in jobs being fetched by the pool rather than the worker, the pool
+will fetch (and lock!) `localQueue.size` jobs up front, and each time a worker
+requests a job it will be served from this list until the list is exhausted, at
+which point a new set of jobs will be fetched (and locked).
+
+This setting can help reduce the load on your database from looking for jobs,
+but is only really effective when there are often many jobs queued and ready to
+go. It can increase the latency of job execution because a single worker may
+lock jobs into its queue leaving other workers idle.
+
+A good starting point is often `concurrentJobs + 1`, but the correct setting
+will depend very heavily on your setup - if you have very high throughput and
+extremely fast tasks then a much higher number may make sense, whereas if you
+have low throughput or slower tasks then a lower value or even disabling may
+make sense. Even setting this to `2` can be impactful as it allows the next job
+to already be available locally when a task completes.
+
+#### worker.localQueue.ttl
+
+Type: `number | undefined`  
+Default value: `300000`
+
+How long (in milliseconds) should jobs sit in the local queue before they are
+returned to the database? Defaults to 5 minutes.
+
+#### worker.localQueue.refetchDelay
+
+Type:
+
+```ts
+{
+  durationMs: number;
+  threshold?: number;
+  maxAbortThreshold?: number;
+} | undefined
+```
+
+When running at very high scale (multiple worker instances, each with some level
+of concurrency), Worker's polling can cause significant load on the database
+when there are too few jobs in the database to keep all worker pools busy - each
+time a new job comes in, each pool may request it, multiplying up the load. To
+reduce this impact, when a pool receives no (or few) results to its query for
+new jobs, we can instigate a "refetch delay" to cause the pool to wait before
+issuing its next poll for jobs, even when new job notifications come in.
+
+##### worker.localQueue.refetchDelay.durationMs
+
+Type: `number`
+
+How long in milliseconds to wait, on average, before asking for more jobs when a
+previous fetch results in insufficient jobs to fill the local queue. (Causes the
+local queue to (mostly) ignore "new job" notifications.)
+
+When new jobs are coming in but the workers are mostly idle, you can expect on
+average `(1000/durationMs) * INSTANCE_COUNT` "get jobs" queries per second to be
+issued to your database. Increasing this decreases database load at the cost of
+increased latency when there are insufficient jobs in the database to keep the
+local queue full.
+
+##### worker.localQueue.refetchDelay.threshold
+
+Type: `number | undefined`  
+Default value: `0`
+
+How many jobs should a fetch return to trigger the refetchDelay? Must be less
+than the local queue size
+
+##### worker.localQueue.refetchDelay.maxAbortThreshold
+
+Type: `number | undefined`  
+Default value: `5 * localQueue.size`
+
+How many new jobs can a pool that's in refetch delay be notified of before it
+must abort the refetch delay and fetch anyway.
+
+Note that because you may have many different workers in refetch delay we take a
+random number up to this threshold, this means that different workers will abort
+refetch delay at different times which a) helps avoid the thundering herd
+problem, and b) helps to reduce the latency of executing a new job when all
+workers are in refetch delay.
+
+We don't know the best value for this, it likely will change based on a large
+number of factors. If you're not sure what to set it to, we recommend you start
+by taking `localQueue.size` and multiplying it by the number of Graphile Worker
+instances you're running (ignoring their `concurrency` settings). Then iterate
+based on the behaviors you observe. And report back to us - we'd love to hear
+about what works and what doesn't!
+
+To force the full refetch delay to always apply, set this to `Infinity` since
+`Math.random() * Infinity = Infinity` (except in the case that Math.random() is
+zero, but that's only got a 1 in 2^53 chance of happening so you're probably
+fine, right? Don't worry, we handle this.)
 
 ### worker.logger
 
