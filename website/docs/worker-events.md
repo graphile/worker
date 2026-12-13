@@ -64,10 +64,6 @@ payload includes `ctx`, the worker plugin context, so a listener can use
 `ctx.logger` to log through Worker or `ctx.resolvedPreset` to read its
 configuration.
 
-For `gracefulShutdown` and `forcefulShutdown`, Worker's internal signal emitter
-sends `{ signal }`. Worker adds `ctx` when forwarding these events, so listeners
-on `runner.events` receive `{ ctx, signal }`.
-
 <!-- Copy the declarations from WorkerEvents through WorkerEventMap in src/interfaces.ts when updating this block. -->
 
 ```ts
