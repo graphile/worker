@@ -909,6 +909,8 @@ interface TypedEventEmitter<
   ): boolean;
 }
 
+export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
+
 /**
  * These are the events that a worker instance supports.
  */
@@ -1346,8 +1348,6 @@ export type WorkerEventMap = {
    */
   stop: { ctx: WorkerPluginContext };
 };
-
-export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
 
 export type GlobalEventMap = {
   /**
