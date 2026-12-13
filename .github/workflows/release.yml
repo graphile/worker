@@ -13,6 +13,8 @@ jobs:
     if: github.event_name == 'push' && github.ref_name == 'main'
     name: Release
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
 
     permissions:
       contents: write
@@ -25,6 +27,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - run: corepack enable
+
       - name: Setup Node.js 24
         uses: actions/setup-node@v7
         with:
@@ -35,10 +39,21 @@ jobs:
         run: yarn --immutable
 
       - name: Create release pull request or publish to npm
+        id: changesets
         uses: changesets/action@v2
         with:
           version-script: yarn changeset-version
           publish-script: yarn changeset-publish
+
+  docker:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/docker-hub.yaml
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
 
   snapshot:
     if:
@@ -57,6 +72,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - run: corepack enable
 
       - name: Setup Node.js 24
         uses: actions/setup-node@v7

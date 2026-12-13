@@ -17,7 +17,7 @@ import type { CompiledSharedOptions, RetryOptions } from "./lib.ts";
 import {
   calculateDelay,
   coerceError,
-  RETRYABLE_ERROR_CODES,
+  getRetryOptionsForError,
   safeEmit,
   sleep,
 } from "./lib.ts";
@@ -99,7 +99,7 @@ const { STARTING, POLLING, WAITING, TTL_EXPIRED, RELEASED } = LocalQueueModes;
  * a worker to claim the remaining jobs. Once no jobs remain, the local queue
  * reverts to POLLING mode, triggering a fetch.
  *
- * In WAITING mode, all "new job" announcements are ignored.
+ * In WAITING mode, "new job" announcements do not trigger a mode change.
  *
  * The local queue can be in WAITING mode for at most `getJobBatchTime`
  * milliseconds (default: 30 minutes), after which all unclaimed jobs are
@@ -507,8 +507,7 @@ export class LocalQueue {
             );
           }
           {
-            const code = lastError?.code as string;
-            const retryable = RETRYABLE_ERROR_CODES[code];
+            const retryable = getRetryOptionsForError(lastError);
             const delay = calculateDelay(attempts - 1, {
               ...RETURN_JOBS_RETRY_OPTIONS,
               // NOTE: `retryable` might be undefined, in which case `RETURN_JOBS_RETRY_OPTIONS` wins
