@@ -49,6 +49,27 @@ const preset = {
 export default preset;
 ```
 
+## Local queue events
+
+Use `localQueue:getJobs:complete` to measure batch sizes. Each event carries the
+jobs returned by one successful fetch, including an empty array when the pool
+found no jobs.
+
+```js
+runner.events.on("localQueue:getJobs:complete", ({ jobs }) => {
+  console.log("Jobs fetched in this batch:", jobs.length);
+});
+```
+
+- `localQueue:init` and `localQueue:setMode` report queue creation and state
+  changes. The latter includes `oldMode` and `newMode`.
+- `localQueue:returnJobs` includes the unclaimed `jobs` the pool is about to
+  return. This can happen when a batch's TTL expires or the pool shuts down.
+- `localQueue:refetchDelay:start` includes the fetched `jobCount`, the chosen
+  `delayMs`, and the `abortThreshold`. Watch `localQueue:refetchDelay:abort` and
+  `localQueue:refetchDelay:expired` to distinguish delays cut short by incoming
+  work from those that ran for their full duration.
+
 ## Definitions:
 
 Details of what events we support and what data is available on the event
