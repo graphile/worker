@@ -156,8 +156,6 @@ Here are the options under the `worker` key as defined by
 
 <!--BEGIN:OPTIONS-->
 
-Options for Graphile Worker
-
 ```ts
 {
   completeJobBatchDelay?: number;
@@ -192,7 +190,8 @@ Options for Graphile Worker
 
 ### worker.completeJobBatchDelay
 
-Type: `number | undefined`
+Type: `number | undefined`  
+Default value: `-1`
 
 The time in milliseconds to wait after a `completeJob` call to see if there are
 any other completeJob calls that can be batched together. A setting of `-1`
@@ -240,7 +239,8 @@ resolved.)
 
 ### worker.failJobBatchDelay
 
-Type: `number | undefined`
+Type: `number | undefined`  
+Default value: `-1`
 
 The time in milliseconds to wait after a `failJob` call to see if there are any
 other failJob calls that can be batched together. A setting of `-1` disables
@@ -252,7 +252,7 @@ failure.
 ### worker.fileExtensions
 
 Type: `string[] | undefined`  
-Default value: `[".js", ".cjs", ".mjs"]`
+Default value: `[".js", ".cjs", ".mjs", ".ts", ".mts"]`
 
 A list of file extensions (in priority order) that Graphile Worker should
 attempt to import as Node modules when loading task executors from the file
@@ -303,10 +303,107 @@ increase (e.g. if jobs are locked in a local queue on one Worker instance whilst
 another Worker instance sits idle), and newly added high priority jobs will not
 be detected until the local queue is exhausted and triggers a re-fetch.
 
+In library mode, a worker that supplies a
+[forbidden flags](/docs/forbidden-flags) array fetches directly from the
+database, even if the array is empty.
+
+See the [local queue guide](/docs/local-queue) for help choosing a batch size
+and measuring its effect.
+
 [^1]:
     Jobs are locked when they enter the local queue so no other Worker instance
     can grab them, but this means even jobs that aren't being worked may be
     locked.
+
+#### worker.localQueue.size
+
+Type: `number`  
+Default value: `-1`
+
+Set this to a positive integer to enable the local queue. The pool fetches and
+locks up to this many jobs at once and hands them to workers as they become
+available. Set it to `-1` to disable the local queue. Worker logs a warning if
+the batch size is positive and smaller than the pool's concurrency, since a
+single fetch cannot supply all workers when the pool is idle.
+
+This setting can help reduce the load on your database from looking for jobs,
+but is only really effective when there are often many jobs queued and ready to
+go. It can increase the latency of job execution because a single worker may
+lock jobs into its queue leaving other workers idle.
+
+A good starting point is often `concurrentJobs + 1`, but the correct setting
+will depend very heavily on your setup - if you have very high throughput and
+extremely fast tasks then a much higher number may make sense, whereas if you
+have low throughput or slower tasks then a lower value or even disabling may
+make sense. Even setting this to `2` can be impactful as it allows the next job
+to already be available locally when a task completes.
+
+#### worker.localQueue.ttl
+
+Type: `number | undefined`  
+Default value: `300000`
+
+How long a batch can wait in the local queue, in milliseconds. When the TTL
+expires, the pool releases the unclaimed jobs so other pools can fetch them. It
+waits for a worker to request another job from the local queue before fetching
+again. Defaults to 5 minutes.
+
+#### worker.localQueue.refetchDelay
+
+Type:
+
+```ts
+{
+  durationMs: number;
+  threshold?: number;
+  maxAbortThreshold?: number;
+} | undefined
+```
+
+When running at very high scale (multiple worker instances, each with some level
+of concurrency), Worker's polling can cause significant load on the database
+when there are too few jobs in the database to keep all worker pools busy - each
+time a new job comes in, each pool may request it, multiplying up the load. To
+reduce this impact, when a pool receives no (or few) results to its query for
+new jobs, we can instigate a "refetch delay" to cause the pool to wait before
+issuing its next poll for jobs, even when new job notifications come in.
+
+##### worker.localQueue.refetchDelay.durationMs
+
+Type: `number`
+
+How long to delay fetch requests after a fetch returns too few jobs. Each pool
+picks a delay between 0.5 and 1.5 times `durationMs` to spread requests out.
+Configure this value in milliseconds, up to `worker.pollInterval`.
+
+When the delay expires, a pool with a pending fetch can proceed immediately. An
+idle pool otherwise waits for its next scheduled poll or a new job notification.
+
+##### worker.localQueue.refetchDelay.threshold
+
+Type: `number | undefined`  
+Default value: `0`
+
+Set this below `localQueue.size`. A partial batch starts the delay when it
+contains this many jobs or fewer. With the default of `0`, only an empty fetch
+starts the delay. A full batch always skips the delay, so raising the threshold
+above `size - 1` has no effect.
+
+##### worker.localQueue.refetchDelay.maxAbortThreshold
+
+Type: `number | undefined`  
+Default value: `5 * localQueue.size`
+
+Upper bound on the random number of announced jobs required to end the delay
+early. A single notification for a batch of jobs contributes the entire
+announced job count.
+
+Each pool picks its own threshold so a burst of jobs can wake pools at different
+times. To tune this for your deployment, start with `localQueue.size` multiplied
+by the number of Worker instances and adjust based on database load and job
+latency.
+
+Set this to `Infinity` to always wait for the full delay.
 
 ### worker.logger
 
@@ -352,6 +449,9 @@ choose a time between this and `maxResetLockedInterval`.
 
 Type: `number | undefined`  
 Default value: `2000`
+
+How long an idle worker or pool waits between polls for jobs, in milliseconds.
+New job notifications can wake it sooner.
 
 ### worker.preparedStatements
 
