@@ -72,6 +72,7 @@ const parseCrontabOptions = (
   let queueName: string | undefined = undefined;
   let jobKey: string | undefined = undefined;
   let jobKeyMode: CronItemOptions["jobKeyMode"] = undefined;
+  let notify: boolean | undefined;
   let priority: number | undefined = undefined;
 
   type MatcherTuple = [RegExp, (matches: RegExpExecArray) => void];
@@ -111,6 +112,12 @@ const parseCrontabOptions = (
       CRONTAB_OPTIONS_JOB_KEY_MODE,
       (matches) => {
         jobKeyMode = matches[1] as CronItemOptions["jobKeyMode"];
+      },
+    ],
+    notify: [
+      /^(true|false)$/,
+      (matches) => {
+        notify = matches[1] === "true";
       },
     ],
     priority: [
@@ -164,6 +171,7 @@ const parseCrontabOptions = (
       backfillPeriod,
       maxAttempts,
       queueName,
+      notify,
       priority,
       jobKey,
       jobKeyMode,

@@ -6,15 +6,48 @@ Got a question?
 [Submit an issue](https://github.com/graphile/worker/issues/new?assignees=&labels=%E2%9D%94+question&projects=&template=ask_a_question.md)
 and maybe it'll end up on this page!
 
-## Is LISTEN/NOTIFY used by default, and will this pose a problem for pgBouncer?
+## Is LISTEN/NOTIFY used by default?
 
-Yes, it's on by default. Yes, pgbouncer _might_ pose an issue if it's not done
-in "connection" mode. We could probably disable it and do polling only (but we
-don't currently have an option for that), or we could use a separate connection
-string for the polling (but, again, we don't currently have an option for that
-IIRC). The issue would be that the events won't necessarily be received, and too
-many connections will be in the `LISTEN` state (potentially). Or none... Really
-depends on the setup.
+As of v0.19, `NOTIFY` is **not** used by default.
+
+Every worker `LISTEN`s for new jobs; an idle listener holds a connection and
+adds very little work.
+
+The cost that can affect enqueue throughput comes from sending notifications.
+PostgreSQL queues each `NOTIFY` at commit and delivers it to sessions listening
+on the channel. At high enqueue rates, concurrent producers can contend for the
+notification queue, especially if every job sends a notification.
+
+If a job is particularly latency-sensitive, `notify: true` can be passed to
+`addJob`, or `notify => true` to SQL `add_job`, and then a `NOTIFY` will be
+issued. Making sure that `NOTIFY` is only used where it yields a noticable
+benefit to your application helps to balance the desired super-low-latency
+queueing with the desire for significant job throughput.
+
+Without `NOTIFY`, idle workers pick up runnable jobs on their next poll (every
+two seconds by default).
+
+You can enable `NOTIFY` by default by setting the PostgreSQL setting
+`graphile_worker.use_notify = on` on the relevant connections.
+
+For saturated queues, listen and poll are both irrelevant; once a worker
+completes a job, it immediately looks for the next job to do automatically.
+
+## Do I need to do anything special if I'm using pgBouncer?
+
+Use **session pooling** for Graphile Worker, or connect it directly to
+PostgreSQL. Each worker pool issues `LISTEN` automatically, even with job
+notifications disabled by default (since you can opt-in on a per-job basis). The
+subscription belongs to a PostgreSQL session. In transaction pooling mode,
+PgBouncer releases the server connection after each transaction, so the worker
+can miss notifications. Graphile Worker currently has no polling-only option to
+disable the listener.
+
+Applications that only enqueue jobs can use **transaction pooling**, including
+when they request a notification. See the
+[PgBouncer pooling mode feature table](https://www.pgbouncer.org/features.html#sql-feature-map-for-pooling-modes).
+With transaction pooling, pass `notify` in the enqueue call to avoid relying on
+a session setting.
 
 If you'd like to sponsor improvements in Graphile Worker to accommodate
 pgBouncer better, please get in touch!

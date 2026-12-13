@@ -239,7 +239,7 @@ describe("gives error on syntax error", () => {
 * * * * * invalid_options ?unknown=3
 `),
     ).toThrowErrorMatchingInlineSnapshot(
-      `"Options on line 1 of crontab contains unsupported key 'unknown'; supported keys are: 'id', 'fill', 'max', 'queue', 'jobKey', 'jobKeyMode', 'priority'."`,
+      `"Options on line 1 of crontab contains unsupported key 'unknown'; supported keys are: 'id', 'fill', 'max', 'queue', 'jobKey', 'jobKeyMode', 'notify', 'priority'."`,
     );
   });
 
@@ -276,4 +276,9 @@ describe("parses JS cron items correctly", () => {
       }),
     ).toThrow(`Invalid cron pattern '${matchString}' in parseCronItem call`);
   });
+});
+
+test.each([true, false])("parses notify=%s", (notify) => {
+  const [item] = parseCrontab(`* * * * * send_email ?notify=${notify}`);
+  expect(item.options.notify).toBe(notify);
 });

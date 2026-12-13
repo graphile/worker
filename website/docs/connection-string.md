@@ -804,7 +804,8 @@ workers only find new jobs by polling (up to `pollInterval` after they were
 added) rather than as soon as they are added; see
 [the FAQ](./faq.md#is-listennotify-used-by-default-and-will-this-pose-a-problem-for-pgbouncer)
 for more on this. Adding jobs through the pooled host is fine: workers listening
-via the direct host are still notified immediately.
+via the direct host receive notifications for jobs enqueued with
+`notify => true`.
 
 ## `socket:` protocol
 

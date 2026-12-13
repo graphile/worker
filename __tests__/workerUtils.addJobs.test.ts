@@ -83,79 +83,82 @@ test("supports the jobKey API", () =>
     await runTaskListOnce(options, taskList, pgClient);
   }));
 
-test("supports the jobKey API with jobKeyMode", () =>
-  withPgClient(async (pgClient, { TEST_CONNECTION_STRING }) => {
-    await reset(pgClient, options);
+test.each([true, { jobKeyPreserveRunAt: true, notify: true }])(
+  "preserves run_at when passed %j",
+  (preserveOptions) =>
+    withPgClient(async (pgClient, { TEST_CONNECTION_STRING }) => {
+      await reset(pgClient, options);
 
-    // Schedule a job
-    utils = await makeWorkerUtils({
-      connectionString: TEST_CONNECTION_STRING,
-    });
-    const runAt1 = new Date("2200-01-01T00:00:00Z");
-    const runAt2 = new Date("2201-01-01T00:00:00Z");
-    // can't use unsafe dedupe in batch mode
-    // const runAt3 = new Date("2202-01-01T00:00:00Z");
-    const runAt4 = new Date("2203-01-01T00:00:00Z");
-    let job: Job;
+      // Schedule a job
+      utils = await makeWorkerUtils({
+        connectionString: TEST_CONNECTION_STRING,
+      });
+      const runAt1 = new Date("2200-01-01T00:00:00Z");
+      const runAt2 = new Date("2201-01-01T00:00:00Z");
+      // can't use unsafe dedupe in batch mode
+      // const runAt3 = new Date("2202-01-01T00:00:00Z");
+      const runAt4 = new Date("2203-01-01T00:00:00Z");
+      let job: Job;
 
-    // Job first added in replace mode:
-    [job] = await utils.addJobs([
-      {
-        identifier: "job3",
-        payload: { a: 1 },
-        jobKey: "UNIQUE",
-        runAt: runAt1,
-      },
-    ]);
-    expect(job.revision).toBe(0);
-    expect(job.payload).toEqual({ a: 1 });
-    expect(job.run_at.toISOString()).toBe(runAt1.toISOString());
-
-    // Now updated, but preserve run_at
-    [job] = await utils.addJobs(
-      [
+      // Job first added in replace mode:
+      [job] = await utils.addJobs([
         {
           identifier: "job3",
-          payload: { a: 2 },
+          payload: { a: 1 },
           jobKey: "UNIQUE",
-          runAt: runAt2,
+          runAt: runAt1,
         },
-      ],
-      true,
-    );
-    expect(job.revision).toBe(1);
-    expect(job.payload).toEqual({ a: 2 });
-    expect(job.run_at.toISOString()).toBe(runAt1.toISOString());
+      ]);
+      expect(job.revision).toBe(0);
+      expect(job.payload).toEqual({ a: 1 });
+      expect(job.run_at.toISOString()).toBe(runAt1.toISOString());
 
-    // No unsafe dedupe here, batch mode doesn't support it
+      // Now updated, but preserve run_at
+      [job] = await utils.addJobs(
+        [
+          {
+            identifier: "job3",
+            payload: { a: 2 },
+            jobKey: "UNIQUE",
+            runAt: runAt2,
+          },
+        ],
+        preserveOptions,
+      );
+      expect(job.revision).toBe(1);
+      expect(job.payload).toEqual({ a: 2 });
+      expect(job.run_at.toISOString()).toBe(runAt1.toISOString());
 
-    // Replace the job one final time
-    [job] = await utils.addJobs([
-      {
-        identifier: "job3",
-        payload: { a: 4 },
-        jobKey: "UNIQUE",
-        runAt: runAt4,
-      },
-    ]);
-    expect(job.revision).toBe(2);
-    expect(job.payload).toEqual({ a: 4 });
-    expect(job.run_at.toISOString()).toBe(runAt4.toISOString());
+      // No unsafe dedupe here, batch mode doesn't support it
 
-    await utils.release();
-    utils = null;
+      // Replace the job one final time
+      [job] = await utils.addJobs([
+        {
+          identifier: "job3",
+          payload: { a: 4 },
+          jobKey: "UNIQUE",
+          runAt: runAt4,
+        },
+      ]);
+      expect(job.revision).toBe(2);
+      expect(job.payload).toEqual({ a: 4 });
+      expect(job.run_at.toISOString()).toBe(runAt4.toISOString());
 
-    // Assert that it has an entry in jobs / job_queues
-    const jobs = await getJobs(pgClient);
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0].revision).toBe(2);
-    expect((jobs[0].payload as any).a).toBe(4);
-    expect(jobs[0].run_at.toISOString()).toBe(runAt4.toISOString());
+      await utils.release();
+      utils = null;
 
-    const task: Task = jest.fn(() => {});
-    const taskList = { task };
-    await runTaskListOnce(options, taskList, pgClient);
-  }));
+      // Assert that it has an entry in jobs / job_queues
+      const jobs = await getJobs(pgClient);
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0].revision).toBe(2);
+      expect((jobs[0].payload as any).a).toBe(4);
+      expect(jobs[0].run_at.toISOString()).toBe(runAt4.toISOString());
+
+      const task: Task = jest.fn(() => {});
+      const taskList = { task };
+      await runTaskListOnce(options, taskList, pgClient);
+    }),
+);
 
 test("runs a job added through the addJob shortcut function", () =>
   withPgClient(async (pgClient, { TEST_CONNECTION_STRING }) => {

@@ -38,23 +38,16 @@ the job. You should not store long term failures into the jobs table.
 
 :::
 
-**You should clear up perma-failed jobs periodically** - either figure out why
-they failed, fix your task executor, and then reduce the `attempts` number of
-the job so that it'll try again; or delete the jobs.
+Periodically clear permanently failed jobs to keep the queue small. First,
+inspect failures through the `jobs` view and reschedule any jobs you want to
+retry with `reschedule_jobs` and `attempts := 0`. Then run the public cleanup
+command to delete all remaining unlocked, permanently failed jobs:
 
-:::warning
-
-A query like the following might be suitable for deleting the perma-failed jobs,
-but be aware that `_private_jobs` is a private table, so we may change its
-implementation even in a patch release. If you run code like the following, it
-should be ran by a human after inspecting the perma-failed jobs and figuring out
-_why_ they failed. The underlying cause should be rectified.
-
-```sql
-delete from graphile_worker._private_jobs where attempts = max_attempts and locked_at is null;
+```bash
+graphile-worker --cleanup DELETE_PERMAFAILED_JOBS
 ```
 
-:::
+See the [database cleanup tasks](/docs/admin-functions#database-cleanup).
 
 Jobs scheduled to run in the future can also keep the number of jobs in the jobs
 table higher, impacting peak performance. Be thoughtful about these tasks, and

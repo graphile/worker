@@ -50,8 +50,7 @@ const argv = yargs(process.argv.slice(2))
   })
   .number("max-pool-size")
   .option("poll-interval", {
-    description:
-      "how long to wait between polling for jobs in milliseconds (for jobs scheduled in the future/retries)",
+    description: "how long idle workers wait between polls, in milliseconds",
   })
   .number("poll-interval")
   .option("no-prepared-statements", {

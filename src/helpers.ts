@@ -41,7 +41,8 @@ export function makeAddJob(
           job_key => $6::text,
           priority => $7::int,
           flags => $8::text[],
-          job_key_mode => $9::text
+          job_key_mode => $9::text,
+          notify => $10::boolean
         );
         `,
         [
@@ -61,6 +62,7 @@ export function makeAddJob(
           spec.priority || null,
           spec.flags || null,
           spec.jobKeyMode || null,
+          spec.notify ?? null,
         ],
       );
       const job: Job = rows[0];
@@ -80,8 +82,12 @@ export function makeAddJobs(
       worker: { useNodeTime },
     },
   } = compiledSharedOptions;
-  return (jobSpecs, jobKeyPreserveRunAt) =>
+  return (jobSpecs, options = {}) =>
     withPgClient(async (pgClient) => {
+      const { jobKeyPreserveRunAt, notify } =
+        typeof options === "boolean"
+          ? { jobKeyPreserveRunAt: options }
+          : options;
       const NOW = useNodeTime ? new Date().toISOString() : undefined;
       const dbSpecs = jobSpecs.map(
         (spec): DbJobSpec => ({
@@ -102,9 +108,10 @@ from ${escapedWorkerSchema}.add_jobs(
   array(
     select json_populate_recordset(null::${escapedWorkerSchema}.job_spec, $1::json)
   ),
-  $2::boolean
+  $2::boolean,
+  $3::boolean
 );`,
-        [JSON.stringify(dbSpecs), jobKeyPreserveRunAt],
+        [JSON.stringify(dbSpecs), jobKeyPreserveRunAt, notify ?? null],
       );
       const jobs: Job[] = [];
       for (let i = 0, l = jobSpecs.length; i < l; i++) {

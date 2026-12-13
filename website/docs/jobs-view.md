@@ -4,11 +4,11 @@ sidebar_position: 105
 ---
 
 The private tables that jobs are actually stored into are unstable: we may
-change them in a patch release, so you should not use them. As of Graphile
-Worker 0.16, the `graphile_worker.jobs` view exists as a stable interface to let
-you see details of enqueued jobs. The `jobs` view may gain additional columns
-over time, but any column deletions or type changes will require a semver major
-release of Graphile Worker.
+change them in a patch release, so do not access them from application code or
+scripts. As of Graphile Worker 0.16, the `graphile_worker.jobs` view exists as a
+stable interface to let you see details of enqueued jobs. The `jobs` view may
+gain additional columns over time, but any column deletions or type changes will
+require a semver major release of Graphile Worker.
 
 ## Performance considerations
 
@@ -58,10 +58,8 @@ performance issues!
 :::info
 
 The job `payload` is deliberately not included in the `jobs` view to avoid
-people from performing expensive filtering using it. If you need to see the
-payload of a job, you should use a [tracking table](/docs/schema#tracking-jobs)
-instead. If you need it for debugging then you can read it from the private
-tables, just be careful, and don't write scripts to do it for you since it might
-change in a patch release.
+people from performing expensive filtering using it. If your application needs
+the payload, store it in a [tracking table](/docs/schema#tracking-jobs) in your
+own schema.
 
 :::
