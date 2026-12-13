@@ -197,40 +197,40 @@ function buildRunner(input: {
     }
   };
 
-  // A clean exit stops the runner; an error exit stops the runner *and*
-  // re-throws, so that `runner.promise` rejects with the original error.
-  const onExit = (what: string) =>
+  const logShutdownError = (error: unknown) => {
+    try {
+      logger.error(`Error occurred during shutdown: ${error}`, { error });
+    } catch {
+      // noop
+    }
+  };
+
+  const subtaskStopHandler = (subtask: string) =>
     [
-      () =>
-        running ? stop(`${what} exited cleanly`, true).catch(noop) : void 0,
+      () => {
+        if (running) {
+          return stop(`${subtask} exited cleanly`, true).catch(
+            logShutdownError,
+          );
+        }
+      },
       async (e: unknown) => {
         if (running) {
-          await stop(`${what} exited with error: ${e}`).catch(noop);
+          await stop(`${subtask} exited with error: ${e}`).catch(
+            logShutdownError,
+          );
         }
         throw e;
       },
     ] as const;
-  const wp = workerPool.promise.then(...onExit("worker pool"));
-  const cp = cron.promise.then(...onExit("cron"));
 
-  const promise = Promise.all([cp, wp]).then(
-    () => {
-      /* noop */
-    },
-    async (error) => {
-      if (running) {
-        logger.error(`Stopping worker due to an error: ${error}`, { error });
-        await stop(String(error));
-      } else {
-        logger.error(
-          `Error occurred, but worker is already stopping: ${error}`,
-          { error },
-        );
-      }
-      return Promise.reject(error);
-    },
-  );
+  const [poolStopped, poolFailed] = subtaskStopHandler("worker pool");
+  const wp = workerPool.promise.then(poolStopped, poolFailed);
 
+  const [cronStopped, cronFailed] = subtaskStopHandler("cron");
+  const cp = cron.promise.then(cronStopped, cronFailed);
+
+  const promise = Promise.all([cp, wp]).then(noop);
   return {
     // It's fine - the user told us to exit
     stop: (reason) => stop(reason ?? null, true),
