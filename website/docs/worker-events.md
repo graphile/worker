@@ -65,6 +65,8 @@ Every event on `runner.events` carries `ctx`, the worker plugin context.
 <!-- Copy WorkerEventMap and WorkerEvents from src/interfaces.ts when updating this block. -->
 
 ```ts
+export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
+
 export type WorkerEventMap = {
   /**
    * When a worker pool is created
@@ -499,6 +501,4 @@ export type WorkerEventMap = {
    */
   stop: { ctx: WorkerPluginContext };
 };
-
-export type WorkerEvents = TypedEventEmitter<WorkerEventMap>;
 ```
