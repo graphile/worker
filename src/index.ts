@@ -300,7 +300,7 @@ declare global {
          *
          * @see {@link https://worker.graphile.org/docs/performance#batching}
          *
-         * @default `-1`
+         * @defaultValue `-1`
          */
         size: number;
 
@@ -308,7 +308,7 @@ declare global {
          * How long (in milliseconds) should jobs sit in the local queue before
          * they are returned to the database? Defaults to 5 minutes.
          *
-         * @default `300000`
+         * @defaultValue `300000`
          */
         ttl?: number;
 
@@ -342,7 +342,7 @@ declare global {
            * How many jobs should a fetch return to trigger the refetchDelay?
            * Must be less than the local queue size
            *
-           * @default {0}
+           * @defaultValue `0`
            */
           threshold?: number;
 
@@ -371,7 +371,7 @@ declare global {
            * 2^53 chance of happening so you're probably fine, right? Don't
            * worry, we handle this.)
            *
-           * @default {5 * localQueue.size}
+           * @defaultValue `5 * localQueue.size`
            */
           maxAbortThreshold?: number;
         };
@@ -393,7 +393,7 @@ declare global {
        *
        * @see {@link https://worker.graphile.org/docs/performance#batching}
        *
-       * @default `-1`
+       * @defaultValue `-1`
        */
       completeJobBatchDelay?: number;
 
@@ -408,7 +408,7 @@ declare global {
 
        * @see {@link https://worker.graphile.org/docs/performance#batching}
        *
-       * @default `-1`
+       * @defaultValue `-1`
        */
       failJobBatchDelay?: number;
     }
