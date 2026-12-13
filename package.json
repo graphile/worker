@@ -54,7 +54,7 @@
     "@types/debug": "^4.1.10",
     "@types/pg": "^8.10.5",
     "cosmiconfig": "^8.3.6",
-    "graphile-config": "^0.0.1-beta.16",
+    "graphile-config": "^0.0.1-beta.16 || ^1.0.0",
     "json5": "^2.2.3",
     "pg": "^8.11.3",
     "yargs": "^17.7.2"
