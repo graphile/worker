@@ -59,10 +59,14 @@ export default preset;
 
 ## Definitions
 
-Every event on `runner.events` carries a `WorkerPluginContext` in its `ctx`
-property. For example, a listener can use `ctx.logger` to log through Worker and
-`ctx.resolvedPreset` to read its configuration. `WorkerEventMap` gives the
-payload type for each event name.
+`WorkerEventMap` lists the events you can listen for on `runner.events`. Each
+payload includes `ctx`, the worker plugin context, so a listener can use
+`ctx.logger` to log through Worker or `ctx.resolvedPreset` to read its
+configuration.
+
+For `gracefulShutdown` and `forcefulShutdown`, Worker's internal signal emitter
+sends `{ signal }`. Worker adds `ctx` when forwarding these events, so listeners
+on `runner.events` receive `{ ctx, signal }`.
 
 <!-- Copy the declarations from WorkerEvents through WorkerEventMap in src/interfaces.ts when updating this block. -->
 
