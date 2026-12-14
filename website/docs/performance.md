@@ -107,6 +107,10 @@ you should set your localQueue size to either a low number (2+) or disable it
 entirely (`-1`). When doing so, you can leave `completeJobBatchDelay` and
 `failJobBatchDelay` enabled.
 
+See the [local queue guide](/docs/local-queue) for how to try batching with your
+workload and the [configuration reference](/docs/config#workerlocalqueue) for
+the available settings.
+
 ### `completeJobBatchDelay` / `failJobBatchDelay`
 
 These methods cause job releasing (complete/fail) to become asynchronous,

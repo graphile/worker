@@ -2,9 +2,12 @@ import type {
   DbJob,
   EnhancedWithPgClient,
   WithPgClient,
+  WorkerPool,
 } from "../interfaces.ts";
 import type { CompiledSharedOptions } from "../lib.ts";
-interface Spec {
+
+/** @internal */
+export interface FailJobSpec {
   job: DbJob;
   message: string;
   replacementPayload: undefined | unknown[];
@@ -13,9 +16,10 @@ interface Spec {
 export async function batchFailJobs(
   compiledSharedOptions: CompiledSharedOptions,
   withPgClient: WithPgClient,
-  poolId: string,
-  specs: ReadonlyArray<Spec>,
+  workerPool: WorkerPool,
+  specs: ReadonlyArray<FailJobSpec>,
 ): Promise<void> {
+  const poolId = workerPool.id;
   const {
     escapedWorkerSchema,
     workerSchema,
@@ -24,8 +28,8 @@ export async function batchFailJobs(
     },
   } = compiledSharedOptions;
 
-  const specsWithQueues: Spec[] = [];
-  const specsWithoutQueues: Spec[] = [];
+  const specsWithQueues: FailJobSpec[] = [];
+  const specsWithoutQueues: FailJobSpec[] = [];
 
   for (const spec of specs) {
     if (spec.job.job_queue_id != null) {
@@ -48,7 +52,7 @@ locked_by = null,
 locked_at = null,
 payload = coalesce(el->'payload', jobs.payload)
 from json_array_elements($2::json) as els(el)
-where id = (el->>'jobId')::bigint and locked_by = $1::text
+where id = (el->>'jobId')::bigint and locked_by = $1::text and attempts = (el->>'attempts')::int
 returning *
 )
 update ${escapedWorkerSchema}._private_job_queues as job_queues
@@ -60,6 +64,7 @@ where job_queues.id = j.job_queue_id and job_queues.locked_by = $1::text;`,
           JSON.stringify(
             specsWithQueues.map(({ job, message, replacementPayload }) => ({
               jobId: job.id,
+              attempts: job.attempts,
               message,
               payload: replacementPayload,
             })),
@@ -81,12 +86,13 @@ locked_by = null,
 locked_at = null,
 payload = coalesce(el->'payload', jobs.payload)
 from json_array_elements($2::json) as els(el)
-where id = (el->>'jobId')::bigint and locked_by = $1::text;`,
+where id = (el->>'jobId')::bigint and locked_by = $1::text and attempts = (el->>'attempts')::int;`,
         values: [
           poolId,
           JSON.stringify(
             specsWithoutQueues.map(({ job, message, replacementPayload }) => ({
               jobId: job.id,
+              attempts: job.attempts,
               message,
               payload: replacementPayload,
             })),
@@ -95,6 +101,11 @@ where id = (el->>'jobId')::bigint and locked_by = $1::text;`,
         name: !preparedStatements ? undefined : `fail_job/${workerSchema}`,
       }),
     );
+  }
+
+  // Avoid slow drain of named queues by nudging now lock is released
+  if (specsWithQueues.length > 0) {
+    workerPool.nudge(specsWithQueues.length);
   }
 }
 

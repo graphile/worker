@@ -102,11 +102,13 @@ export async function withPgPool<T>(
     max: 100,
   });
   pgPool.on("error", () => {});
-  pgPool.on("connect", () => {});
+  pgPool.on("connect", (client) => {
+    client.on("error", () => {});
+  });
   try {
     return await cb(pgPool);
   } finally {
-    pgPool.end();
+    await pgPool.end();
   }
 }
 
