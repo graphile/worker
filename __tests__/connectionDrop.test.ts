@@ -128,23 +128,33 @@ async function runWithOutages(completeJobBatchDelay: number) {
         await proxy.outage(1500);
       }
 
-      // Completed jobs are deleted, so an empty table also means none is
-      // left locked.
-      let remaining = -1;
+      // Completed jobs are deleted. A job can also be left locked without
+      // ever running: if the connection drops after get_job commits but
+      // before its reply arrives, the worker never learns it locked the job,
+      // and the lock only expires after 4 hours. Those are allowed here
+      // (locked, attempted once, never run); anything else left over is not.
+      let leftover: Array<{ id: string; locked: boolean; attempts: number }> =
+        [];
       for (const start = Date.now(); Date.now() - start < 60000; ) {
         const { rows } = await adminPool.query(
-          `select count(*)::int as count from ${ESCAPED_GRAPHILE_WORKER_SCHEMA}._private_jobs`,
+          `select payload->>'id' as id, locked_at is not null as locked, attempts from ${ESCAPED_GRAPHILE_WORKER_SCHEMA}._private_jobs`,
         );
-        remaining = rows[0].count;
-        if (remaining === 0 || runnerFailed) {
+        leftover = rows;
+        if (
+          runnerFailed ||
+          leftover.every((j) => j.locked && j.attempts === 1 && !runs.has(j.id))
+        ) {
           break;
         }
         await sleep(100);
       }
 
       expect(runnerFailed).toBe(null);
-      expect(remaining).toEqual(0);
-      expect(runs.size).toEqual(JOB_COUNT);
+      const unexpected = leftover.filter(
+        (j) => !(j.locked && j.attempts === 1 && !runs.has(j.id)),
+      );
+      expect(unexpected).toEqual([]);
+      expect(runs.size + leftover.length).toEqual(JOB_COUNT);
       const twice = [...runs.entries()].filter(([, n]) => n > 1);
       expect(twice).toEqual([]);
     } finally {

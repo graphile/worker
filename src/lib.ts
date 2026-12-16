@@ -584,6 +584,7 @@ export const RETRYABLE_ERROR_CODES: Record<
   EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
   ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
   ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
+  ECONNABORTED: { minDelay: 3000, maxDelay: 120_000 }, // connection aborted (how Windows reports a dropped connection)
 };
 
 const CONNECTION_LOST_RETRY_OPTIONS: Omit<
