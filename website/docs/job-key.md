@@ -148,8 +148,10 @@ the `task_identifier` into the `job_key`.
 
 If a job is updated using `add_job` when it is currently locked (i.e. running),
 a second job will be scheduled separately (unless
-`job_key_mode = 'unsafe_dedupe'`), meaning both will run. (The old job will be
-prevented from running again, and will have the `job_key` removed from it.)
+`job_key_mode = 'unsafe_dedupe'`), meaning both will run, and could even wind
+up running at the same time if the original job takes long enough. (The old job
+will be prevented from running again, and will have the `job_key` removed from 
+it.)
 
 Calling `remove_job` for a locked (i.e. running) job will not actually remove
 it, but will prevent it from running again on failure.
