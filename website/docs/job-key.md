@@ -146,10 +146,14 @@ pending/failed), so you can update a job to have a completely different
 deleting unrelated jobs by mistake; one way to approach this is to incorporate
 the `task_identifier` into the `job_key`.
 
-If a job is updated using `add_job` when it is currently locked (i.e. running),
-a second job will be scheduled separately (unless
-`job_key_mode = 'unsafe_dedupe'`), meaning both will run. (The old job will be
-prevented from running again, and will have the `job_key` removed from it.)
+If an existing job with a particular `job_key` is locked (i.e. running), then an
+`add_job` using the same `job_key` will have no effect if
+`job_key_mode = 'unsafe_dedupe'`. Otherwise, the existing job will have its
+`job_key` cleared and will not be retried on failure, and a new job will be
+scheduled with the `job_key`. Depending on the `run_at` of the new job, it is
+possible for the new job to start executing before the existing job has
+completed. Depending on how long it takes for the job to complete, this could
+happen multiple times.
 
 Calling `remove_job` for a locked (i.e. running) job will not actually remove
 it, but will prevent it from running again on failure.
