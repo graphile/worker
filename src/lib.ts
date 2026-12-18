@@ -584,6 +584,7 @@ export const RETRYABLE_ERROR_CODES: Record<
   EPIPE: { minDelay: 3000, maxDelay: 120_000 }, // broken pipe
   ETIMEDOUT: { minDelay: 3000, maxDelay: 120_000 }, // timeout
   ECONNRESET: { minDelay: 3000, maxDelay: 120_000 }, // connection reset by the server
+  ECONNABORTED: { minDelay: 3000, maxDelay: 120_000 }, // connection aborted (how Windows reports a dropped connection)
 };
 
 const CONNECTION_LOST_RETRY_OPTIONS: Omit<
@@ -689,7 +690,21 @@ export function coerceError(
       typeof err === "object" && err !== null && "message" in err
         ? String(err.message)
         : "An error occurred";
-    return new Error(message, { cause: err });
+    const error: Error & { code?: unknown; syscall?: unknown } = new Error(
+      message,
+      { cause: err },
+    );
+    // Keep what getRetryOptionsForError() needs; e.g. a `net` error from
+    // another realm (such as Jest's VM modules) isn't `instanceof Error`.
+    if (typeof err === "object" && err !== null) {
+      if ("code" in err) {
+        error.code = err.code;
+      }
+      if ("syscall" in err) {
+        error.syscall = err.syscall;
+      }
+    }
+    return error;
   }
 }
 
