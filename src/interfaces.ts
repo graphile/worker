@@ -132,6 +132,51 @@ export type AddJobsFunction = <TSpecs extends readonly AddJobsJobSpec[]>(
   jobKeyPreserveRunAt?: boolean,
 ) => Promise<ReadonlyArray<Job>>;
 
+/**
+ * Like `AddJobFunction`, but the job is added using the given client, so it
+ * takes part in that client's transaction.
+ */
+export type AddJobWithClientFunction = <
+  TIdentifier extends keyof GraphileWorker.Tasks | (string & {}) = string,
+>(
+  /**
+   * The client to add the job with; it must be connected to the database
+   * containing the Graphile Worker schema.
+   */
+  client: PoolClient,
+
+  /**
+   * The name of the task that will be executed for this job.
+   */
+  identifier: TIdentifier,
+
+  /**
+   * The payload (typically a JSON object) that will be passed to the task executor.
+   */
+  payload: TIdentifier extends keyof GraphileWorker.Tasks
+    ? GraphileWorker.Tasks[TIdentifier]
+    : unknown,
+
+  /**
+   * Additional details about how the job should be handled.
+   */
+  spec?: TaskSpec,
+) => Promise<Job>;
+
+/**
+ * Like `AddJobsFunction`, but the jobs are added using the given client, so
+ * they take part in that client's transaction.
+ *
+ * @experimental
+ */
+export type AddJobsWithClientFunction = <
+  TSpecs extends readonly AddJobsJobSpec[],
+>(
+  client: PoolClient,
+  jobSpecs: TSpecs,
+  jobKeyPreserveRunAt?: boolean,
+) => Promise<ReadonlyArray<Job>>;
+
 export interface Helpers {
   /**
    * A `Logger` instance.
@@ -221,6 +266,21 @@ export interface WorkerUtils extends Helpers {
    * Particularly useful in tests, or in short-running scripts.
    */
   release: Release;
+
+  /**
+   * Adds a job using the client you pass instead of one from the pool. If
+   * that client is in a transaction, the job is only added when the
+   * transaction commits.
+   */
+  addJobWithClient: AddJobWithClientFunction;
+
+  /**
+   * Adds multiple jobs using the client you pass instead of one from the
+   * pool, like `addJobWithClient`.
+   *
+   * @experimental
+   */
+  addJobsWithClient: AddJobsWithClientFunction;
 
   /**
    * Migrate the database schema to the latest version.

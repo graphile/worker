@@ -107,12 +107,50 @@ A `WorkerUtils` instance has the following methods:
 
 - `addJob(name: string, payload: JSON, spec: TaskSpec)` &mdash; a method you can
   call to enqueue a job, see [addJob](./add-job.md).
+- `addJobWithClient(client: PoolClient, name: string, payload: JSON, spec: TaskSpec)`
+  &mdash; like `addJob`, but uses the `client` you pass instead of one from the
+  pool, so the job is added within that client&apos;s transaction; see
+  [Adding jobs in your own transaction](#adding-jobs-in-your-own-transaction).
+- `addJobsWithClient(client: PoolClient, jobSpecs: AddJobsJobSpec[], jobKeyPreserveRunAt?: boolean)`
+  &mdash; the same for [addJobs](./add-jobs.md) (experimental).
 - `migrate()` &mdash; a method you can call to update the graphile-worker
   database schema; returns a promise.
 - `release()` &mdash; call this to release the `WorkerUtils` instance. It&apos;s
   typically best to use `WorkerUtils` as a singleton, so you often won&apos;t
   need this, but it&apos;s useful for tests or processes where you want Node to
   exit cleanly when it&apos;s done.
+
+### Adding jobs in your own transaction
+
+Pass `addJobWithClient` a client that is in a transaction and the job is only
+added if that transaction commits, so a job never runs for data that was rolled
+back:
+
+```ts
+const client = await pool.connect();
+try {
+  await client.query("begin");
+  const {
+    rows: [comment],
+  } = await client.query(
+    "insert into comments (post_id, body) values ($1, $2) returning id",
+    [postId, body],
+  );
+  await workerUtils.addJobWithClient(client, "notify_subscribers", {
+    commentId: comment.id,
+  });
+  await client.query("commit");
+} catch (e) {
+  await client.query("rollback");
+  throw e;
+} finally {
+  client.release();
+}
+```
+
+The client must be connected to the database that contains the Graphile Worker
+schema. This does the same as calling
+[`graphile_worker.add_job()`](../sql-add-job.md) yourself in that transaction.
 
 ## `addJobAdhoc()`
 

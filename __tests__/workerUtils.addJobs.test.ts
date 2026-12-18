@@ -49,6 +49,38 @@ test("runs a job added through the worker utils", () =>
     await runTaskListOnce(options, taskList, pgClient);
   }));
 
+test("addJobsWithClient adds the jobs within the client's transaction", () =>
+  withPgClient(async (pgClient, { TEST_CONNECTION_STRING }) => {
+    await reset(pgClient, options);
+
+    const workerUtils = await makeWorkerUtils({
+      connectionString: TEST_CONNECTION_STRING,
+    });
+    utils = workerUtils;
+    const getJobsFromPool = () => workerUtils.withPgClient(getJobs);
+
+    await pgClient.query("begin");
+    const added = await workerUtils.addJobsWithClient(pgClient, [
+      { identifier: "job3", payload: { a: 1 } },
+      { identifier: "job3", payload: { a: 2 } },
+    ]);
+    expect(added).toHaveLength(2);
+    expect(await getJobs(pgClient)).toHaveLength(2);
+    expect(await getJobsFromPool()).toHaveLength(0);
+    await pgClient.query("rollback");
+    expect(await getJobsFromPool()).toHaveLength(0);
+
+    await pgClient.query("begin");
+    await workerUtils.addJobsWithClient(pgClient, [
+      { identifier: "job3", payload: { a: 3 } },
+      { identifier: "job3", payload: { a: 4 } },
+    ]);
+    expect(await getJobsFromPool()).toHaveLength(0);
+    await pgClient.query("commit");
+    const jobs = await getJobsFromPool();
+    expect(jobs.map((j) => j.payload)).toEqual([{ a: 3 }, { a: 4 }]);
+  }));
+
 test("supports the jobKey API", () =>
   withPgClient(async (pgClient, { TEST_CONNECTION_STRING }) => {
     await reset(pgClient, options);
